@@ -1,0 +1,245 @@
+{
+  "name": "X (Twitter) Social Buyer Intent Closer",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "x-buyer-intent",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-x-buyer",
+      "name": "Webhook: X Buyer Intent Ingest",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "disabled": false,
+      "webhookId": "x-buyer-intent"
+    },
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 15,
+              "unit": "minutes"
+            }
+          ]
+        }
+      },
+      "id": "cron-x-buyer",
+      "name": "Cron: Every 15 Min Scan",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        250,
+        500
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const payload = $json.body || $json;\n\nreturn [{\n  tweet_id: payload.tweet_id || payload.id || `x_${Date.now()}`,\n  author: payload.author || payload.username || payload.user || 'usuario_x',\n  text: payload.text || payload.content || payload.message || '',\n  style: payload.style || 1\n}];"
+      },
+      "id": "code-normalize-tweet",
+      "name": "Code: Normalize Tweet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/social/x/process-intent",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"tweet_id\": \"{{$json.tweet_id}}\",\n  \"author\": \"{{$json.author}}\",\n  \"text\": \"{{$json.text}}\",\n  \"style\": {{$json.style || 1}}\n}"
+      },
+      "id": "http-process-x-intent",
+      "name": "HTTP: Process X Intent (ML Affiliate)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        750,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/social/x/scan",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={}"
+      },
+      "id": "http-cron-scan-x",
+      "name": "HTTP: Scan Active X Tweets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        500,
+        500
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.has_intent === true}}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "if-has-intent",
+      "name": "IF: Has Buyer Intent",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.TELEGRAM_WEBHOOK_URL}}/sendMessage",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{$env.TELEGRAM_CHAT_ID}}\",\n  \"text\": \"🐦 *Nova Oportunidade no X (Twitter)*\\n\\n👤 Autor: @{{$json.author}}\\n🎯 Produto: *{{$json.product_detected}}*\\n🔗 Afiliado ML: [Link Afiliado]({{$json.affiliate_link}})\\n💬 Resposta Enviada:\\n_{{$json.reply_text}}_\\n\\n🏷️ Tracking: `{{$json.tracking_code}}`\",\n  \"parse_mode\": \"Markdown\"\n}"
+      },
+      "id": "http-notify-telegram-x",
+      "name": "HTTP: Notify Telegram X Opportunity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1250,
+        300
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Webhook: X Buyer Intent Ingest": {
+      "main": [
+        [
+          {
+            "node": "Code: Normalize Tweet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cron: Every 15 Min Scan": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Scan Active X Tweets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Normalize Tweet": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Process X Intent (ML Affiliate)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Process X Intent (ML Affiliate)": {
+      "main": [
+        [
+          {
+            "node": "IF: Has Buyer Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has Buyer Intent": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Notify Telegram X Opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "9",
+  "tags": []
+}

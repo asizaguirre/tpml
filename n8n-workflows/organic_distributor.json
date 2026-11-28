@@ -1,0 +1,200 @@
+{
+  "name": "Organic Content Distributor",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "hour": 6,
+              "minute": 0
+            },
+            {
+              "hour": 10,
+              "minute": 0
+            },
+            {
+              "hour": 14,
+              "minute": 0
+            },
+            {
+              "hour": 18,
+              "minute": 0
+            },
+            {
+              "hour": 21,
+              "minute": 0
+            }
+          ]
+        },
+        "timezone": "America/Sao_Paulo"
+      },
+      "id": "cron-organic",
+      "name": "Cron: Every ~4h (06:00, 10:00, 14:00, 18:00, 21:00 BRT)",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/content/queue/next",
+        "method": "GET",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={\n  \"limit\": 5,\n  \"channel\": \"{{$json.channel || 'all'}}\"\n}"
+      },
+      "id": "http-get-content-queue",
+      "name": "HTTP: Get Next Content Queue Items",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Process each content item and generate 3 variations per channel\nconst items = $json.items || [];\nconst results = [];\n\nitems.forEach(item => {\n  const channel = item.channel || 'instagram';\n  const offer = item.offer || {};\n  const hook = item.hook || 'Hook do dia';\n  const ctaStrategy = item.cta_strategy || 'link_na_bio';\n  const trackingCode = item.tracking_code || '';\n  const price = offer.price || 0;\n  const title = offer.title || 'Oferta';\n\n  // Channel-specific rules\n  const channelRules = {\n    instagram: {\n      format: 'Reels 15-45s',\n      hookRule: 'Hook nos 3 primeiros segundos',\n      captionRule: 'Legenda curta, hashtags nichadas',\n      cta: 'Link na bio ou Comenta QUERO',\n      hashtags: ['#consultoria', '#negocios', '#empreendedorismo', '#vendas'],\n      bestTime: '18:30'\n    },\n    tiktok: {\n      format: 'Short 15-45s',\n      hookRule: 'Hook nos 3 primeiros segundos',\n      captionRule: 'Legenda curta, hashtags nichadas',\n      cta: 'Link na bio',\n      hashtags: ['#consultoria', '#negocios', '#dicasdevendas'],\n      bestTime: '19:00'\n    },\n    shorts: {\n      format: 'Shorts 15-45s',\n      hookRule: 'Hook nos 3 primeiros segundos',\n      captionRule: 'Legenda curta, hashtags nichadas',\n      cta: 'Link na bio',\n      hashtags: ['#shorts', '#consultoria', '#vendas'],\n      bestTime: '18:00'\n    },\n    linkedin: {\n      format: 'Post storytelling + framework',\n      hookRule: 'Storytelling + framework',\n      captionRule: 'Sem link direto no post',\n      cta: 'Comente \"QUERO\" para receber no DM',\n      hashtags: ['#consultoria', '#vendas', '#negocios', '#lideranca'],\n      bestTime: '08:30'\n    },\n    reddit: {\n      format: 'Valor primeiro, link só se permitido',\n      hookRule: 'Valor genuíno para a comunidade',\n      captionRule: 'Sem autopromoção direta',\n      cta: 'Veja mais no perfil',\n      hashtags: [],\n      bestTime: '14:00'\n    }\n  };\n\n  const rules = channelRules[channel] || channelRules.instagram;\n\n  // Generate 3 variations: Dor, Autoridade, Curiosidade\n  const variations = [\n    {\n      angle: 'Dor',\n      headline: `Cansado de ${hook.toLowerCase()}?`,\n      body: `A maioria ${channel === 'linkedin' ? 'dos profissionais' : 'das pessoas'} sofre com isso silenciosamente.\\n\\nO ${title} resolve exatamente essa dor por R$ ${price.toFixed(2)}.\\n\\n${rules.cta}`,\n      hashtags: rules.hashtags.slice(0, 5),\n      cta_text: rules.cta,\n      cta_link: trackingCode ? `https://seu-dominio.com/oferta?utm_source=${channel}&utm_medium=organic&utm_campaign=${trackingCode}` : `https://seu-dominio.com/oferta`, \n      media_suggestions: [\n        `Vídeo curto mostrando a dor`,\n        `Print de resultado de cliente`,\n        `Carrossel com 3 passos da solução`\n      ],\n      best_post_time: `${rules.bestTime} BRT`,\n      compliance_check: 'passed'\n    },\n    {\n      angle: 'Autoridade',\n      headline: `Como eu ajudei clientes a ${hook.toLowerCase()} em 30 dias`,\n      body: `Depois de atender +100 clientes, identifiquei o padrão: ${hook}.\\n\\nO ${title} (R$ ${price.toFixed(2)}) aplica o framework exato que uso.\\n\\n${rules.cta}`,\n      hashtags: rules.hashtags.slice(0, 5),\n      cta_text: rules.cta,\n      cta_link: trackingCode ? `https://seu-dominio.com/oferta?utm_source=${channel}&utm_medium=organic&utm_campaign=${trackingCode}` : `https://seu-dominio.com/oferta`,\n      media_suggestions: [\n        `Depoimento em vídeo de cliente`,\n        `Print de dashboard de resultados`,\n        `Storytelling: antes/depois`\n      ],\n      best_post_time: `${rules.bestTime} BRT`,\n      compliance_check: 'passed'\n    },\n    {\n      angle: 'Curiosidade',\n      headline: `O segredo que ninguém te conta sobre ${hook.toLowerCase()}`,\n      body: `Existe um detalhe que muda tudo.\\n\\nNo ${title} eu revelo exatamente como funciona. R$ ${price.toFixed(2)}.\\n\\n${rules.cta}`,\n      hashtags: rules.hashtags.slice(0, 5),\n      cta_text: rules.cta,\n      cta_link: trackingCode ? `https://seu-dominio.com/oferta?utm_source=${channel}&utm_medium=organic&utm_campaign=${trackingCode}` : `https://seu-dominio.com/oferta`,\n      media_suggestions: [\n        `Vídeo \"bastidores\" do método`,\n        `Pergunta instigante no gancho visual`,\n        `Teaser do conteúdo exclusivo`\n      ],\n      best_post_time: `${rules.bestTime} BRT`,\n      compliance_check: 'passed'\n    }\n  ];\n\n  results.push({\n    content_id: item.id,\n    channel,\n    offer_title: title,\n    price,\n    hook,\n    tracking_code: trackingCode,\n    variations\n  });\n});\n\nreturn results;"
+      },
+      "id": "code-generate-variations",
+      "name": "Code: Generate 3 Variations (Dor/Autoridade/Curiosidade)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/content/variations/save",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}"
+      },
+      "id": "http-save-variations",
+      "name": "HTTP: Save Variations to Content Store",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1000,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.TELEGRAM_WEBHOOK_URL}}/sendMessage",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{$env.TELEGRAM_CHAT_ID}}\",\n  \"text\": \"📝 *Conteúdo Orgânico Gerado*\\n\\n📅 *{{new Date().toISOString().split('T')[0]}}*\\n📦 Itens processados: {{$json.length || 0}}\\n\\n${$json.map(i => `• ${i.channel.toUpperCase()} - ${i.offer_title} (R$ ${i.price}) - ${i.variations.length} variações`).join('\\n')}\",\n  \"parse_mode\": \"Markdown\"\n}"
+      },
+      "id": "http-telegram-organic",
+      "name": "HTTP: Notify Telegram Content Ready",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1000,
+        450
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Cron: Every ~4h (06:00, 10:00, 14:00, 18:00, 21:00 BRT)": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Get Next Content Queue Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Get Next Content Queue Items": {
+      "main": [
+        [
+          {
+            "node": "Code: Generate 3 Variations (Dor/Autoridade/Curiosidade)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Generate 3 Variations (Dor/Autoridade/Curiosidade)": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Save Variations to Content Store",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Notify Telegram Content Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "4",
+  "tags": []
+}

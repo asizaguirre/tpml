@@ -1,0 +1,256 @@
+{
+  "name": "Daily Agent Cycle",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "hour": 5,
+              "minute": 45
+            }
+          ]
+        },
+        "timezone": "America/Sao_Paulo"
+      },
+      "id": "cron-daily-cycle",
+      "name": "Cron: Daily 05:45 BRT",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/agents/scout/run",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"context_version\": \"{{$json.context_version || 'v1.0.0'}}\",\n  \"date\": \"{{new Date().toISOString().split('T')[0]}}\"\n}"
+      },
+      "id": "http-scout",
+      "name": "3.1 HTTP: Agente Scout (Discovery)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        500,
+        200
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/agents/validador/run",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"opportunities\": {{JSON.stringify($json.opportunities || [])}},\n  \"context_version\": \"{{$json.context_version || 'v1.0.0'}}\",\n  \"guardrails\": {\n    \"min_net_margin_pct\": 25,\n    \"min_net_margin_abs\": 50,\n    \"max_cac_payback_days\": 30,\n    \"min_ltv_cac_ratio\": 3.0\n  }\n}"
+      },
+      "id": "http-validador",
+      "name": "3.2 HTTP: Agente Validador (Profitability)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        750,
+        200
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/agents/arquiteto/run",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"validated_niches\": {{JSON.stringify(($json.results || []).filter(r => r.passed).map(r => r.opportunity_id))}},\n  \"context_version\": \"{{$json.context_version || 'v1.0.0'}}\"\n}"
+      },
+      "id": "http-arquiteto",
+      "name": "3.3 HTTP: Agente Arquiteto (New Agents Spec)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1000,
+        200
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/agents/maestro/update-context",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"validated_opportunities\": {{JSON.stringify(($json.results || []).filter(r => r.passed))}},\n  \"new_agent_specs\": {{JSON.stringify($json.new_agents || [])}},\n  \"current_context_version\": \"{{$json.context_version || 'v1.0.0'}}\"\n}"
+      },
+      "id": "http-maestro-context",
+      "name": "3.4 HTTP: Agente Maestro (Context Update)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1250,
+        200
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.TELEGRAM_WEBHOOK_URL}}/sendMessage",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{$env.TELEGRAM_CHAT_ID}}\",\n  \"text\": \"✅ *Daily Cycle Concluído*\\n\\n📅 *{{new Date().toISOString().split('T')[0]}}*\\n🔍 Scout: {{$json.opportunities?.length || 0}} oportunidades\\n✅ Validador: {{($json.results || []).filter(r => r.passed).length}} aprovadas, {{($json.results || []).filter(r => !r.passed).length}} rejeitadas\\n🏗️ Arquiteto: {{($json.new_agents || []).length}} novos agentes especificados\\n📋 Maestro: Contexto atualizado para *{{$json.new_context_version || 'v1.0.0'}*\\n\",\n  \"parse_mode\": \"Markdown\"\n}"
+      },
+      "id": "http-telegram-cycle",
+      "name": "HTTP: Notify Telegram Cycle Complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1500,
+        200
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Cron: Daily 05:45 BRT": {
+      "main": [
+        [
+          {
+            "node": "3.1 HTTP: Agente Scout (Discovery)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3.1 HTTP: Agente Scout (Discovery)": {
+      "main": [
+        [
+          {
+            "node": "3.2 HTTP: Agente Validador (Profitability)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3.2 HTTP: Agente Validador (Profitability)": {
+      "main": [
+        [
+          {
+            "node": "3.3 HTTP: Agente Arquiteto (New Agents Spec)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3.3 HTTP: Agente Arquiteto (New Agents Spec)": {
+      "main": [
+        [
+          {
+            "node": "3.4 HTTP: Agente Maestro (Context Update)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3.4 HTTP: Agente Maestro (Context Update)": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Notify Telegram Cycle Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "3",
+  "tags": []
+}

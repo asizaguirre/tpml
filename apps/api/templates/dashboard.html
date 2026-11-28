@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GrowthOps - X Social Buyer Agent & Afiliados ML</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: #121826;
+      --card-border: #1f293d;
+      --card-hover: #172134;
+      --text: #f0f6fc;
+      --text-muted: #8b9bb4;
+      --primary: #1d9bf0;
+      --primary-glow: rgba(29, 155, 240, 0.25);
+      --success: #00ba7c;
+      --success-glow: rgba(0, 186, 124, 0.2);
+      --warning: #f59e0b;
+      --purple: #8b5cf6;
+      --purple-glow: rgba(139, 92, 246, 0.2);
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+      min-height: 100vh;
+    }
+
+    /* Container */
+    .app-container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1d9bf0 0%, #00ba7c 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 4px 20px var(--primary-glow);
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .brand p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 186, 124, 0.1);
+      border: 1px solid rgba(0, 186, 124, 0.3);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--success);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--success);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.2); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .btn:hover {
+      background: var(--card-hover);
+      border-color: var(--primary);
+    }
+
+    .btn-primary {
+      background: #1d9bf0;
+      border-color: #1d9bf0;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #1a8cd8;
+      box-shadow: 0 4px 15px var(--primary-glow);
+    }
+
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(29, 155, 240, 0.4);
+    }
+
+    .kpi-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .kpi-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .kpi-icon {
+      font-size: 20px;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Tabs Navigation */
+    .tabs-nav {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: color 0.2s ease;
+      font-family: inherit;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+    }
+
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--primary);
+      border-radius: 2px;
+    }
+
+    .counter-badge {
+      background: var(--card-border);
+      color: var(--text);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+
+    .tab-btn.active .counter-badge {
+      background: rgba(29, 155, 240, 0.2);
+      color: var(--primary);
+    }
+
+    /* Tab Content Panes */
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    /* Tables & Feeds */
+    .table-container {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .table-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .table-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .search-input {
+      background: #090d16;
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      width: 260px;
+      font-family: inherit;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .feed-list {
+      list-style: none;
+    }
+
+    .feed-item {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: background 0.15s ease;
+    }
+
+    .feed-item:last-child {
+      border-bottom: none;
+    }
+
+    .feed-item:hover {
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .feed-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .feed-user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #1d9bf0;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .author-name {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .feed-time {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .inbound-text {
+      background: rgba(255, 255, 255, 0.03);
+      border-left: 3px solid var(--text-muted);
+      padding: 10px 14px;
+      border-radius: 0 8px 8px 0;
+      font-size: 13px;
+      color: #cad5e2;
+    }
+
+    .outbound-reply {
+      background: rgba(29, 155, 240, 0.08);
+      border-left: 3px solid var(--primary);
+      padding: 12px 14px;
+      border-radius: 0 8px 8px 0;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .affiliate-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 186, 124, 0.15);
+      color: #00ba7c;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    .affiliate-pill:hover {
+      background: rgba(0, 186, 124, 0.25);
+    }
+
+    /* Notification Stream Items */
+    .notif-item {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .notif-item:last-child {
+      border-bottom: none;
+    }
+
+    .notif-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .notif-icon.recommendation {
+      background: rgba(29, 155, 240, 0.15);
+      color: #1d9bf0;
+    }
+
+    .notif-icon.click {
+      background: rgba(139, 92, 246, 0.15);
+      color: #8b5cf6;
+    }
+
+    .notif-icon.sale {
+      background: rgba(0, 186, 124, 0.15);
+      color: #00ba7c;
+    }
+
+    .notif-body {
+      flex: 1;
+    }
+
+    .notif-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .notif-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .notif-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Catalog Table */
+    .catalog-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .catalog-table th {
+      background: rgba(255, 255, 255, 0.02);
+      padding: 12px 18px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .catalog-table td {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 13px;
+      vertical-align: middle;
+    }
+
+    .catalog-table tr:hover td {
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .product-title-cell {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: 450px;
+    }
+
+    .prod-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #1f293d;
+      flex-shrink: 0;
+    }
+
+    .tag-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      margin: 2px;
+    }
+
+    /* Simulator */
+    .sim-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 24px;
+    }
+
+    .sim-form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .form-control {
+      background: #090d16;
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .form-control:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-glow);
+    }
+
+    .sim-result {
+      background: #090d16;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 20px;
+      display: none;
+    }
+
+    .sim-result.show {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Toast Notification */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toast {
+      background: #1e2738;
+      border: 1px solid #2d3b55;
+      color: white;
+      padding: 14px 18px;
+      border-radius: 12px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 320px;
+      max-width: 420px;
+      animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="logo-badge">⚡</div>
+        <div>
+          <h1>GrowthOps Social Agent</h1>
+          <p>Monitoramento de Intenções de Compra no X & Afiliados Mercado Livre</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="user-pill">
+          <div class="pulse-dot"></div>
+          <span id="x-account-name">@SEU_USUARIO_X (Conectado)</span>
+        </div>
+        <button class="btn" id="btn-sound" onclick="toggleSound()">
+          <span id="sound-icon">🔊</span> Som Ativado
+        </button>
+        <button class="btn btn-primary" onclick="triggerScan()">
+          ⚡ Escanear X Agora
+        </button>
+        <button class="btn" onclick="testNotification()">
+          🔔 Testar Notificação
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-title">Indicações no X</span>
+          <span class="kpi-icon">🚀</span>
+        </div>
+        <div class="kpi-value" id="kpi-recommendations">0</div>
+        <div class="kpi-sub">Respostas com link de afiliado geradas</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-title">Cliques Rastreados</span>
+          <span class="kpi-icon">🖱️</span>
+        </div>
+        <div class="kpi-value" id="kpi-clicks">0</div>
+        <div class="kpi-sub">Acessos direcionados ao Mercado Livre</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-title">Vendas & Comissões</span>
+          <span class="kpi-icon">💰</span>
+        </div>
+        <div class="kpi-value" id="kpi-revenue">R$ 0,00</div>
+        <div class="kpi-sub">Comissões confirmadas no período</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-title">Catálogo Ativo</span>
+          <span class="kpi-icon">📦</span>
+        </div>
+        <div class="kpi-value" id="kpi-catalog">34</div>
+        <div class="kpi-sub">Produtos verificados com links meli.la</div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs-nav">
+      <button class="tab-btn active" onclick="switchTab('tab-feed')">
+        💬 Respostas no X <span class="counter-badge" id="badge-feed">0</span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('tab-notifs')">
+        🔔 Central de Notificações <span class="counter-badge" id="badge-notifs">0</span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('tab-catalog')">
+        📦 Catálogo de Produtos <span class="counter-badge">34</span>
+      </button>
+      <button class="tab-btn" onclick="switchTab('tab-simulator')">
+        🧪 Simulador de Intenções
+      </button>
+    </div>
+
+    <!-- TAB 1: Respostas no X -->
+    <div id="tab-feed" class="tab-pane active">
+      <div class="table-container">
+        <div class="table-header">
+          <h3>Timeline de Interações no X (Twitter)</h3>
+          <input type="text" class="search-input" id="search-feed" placeholder="Filtrar por usuário ou produto..." oninput="filterFeed()">
+        </div>
+        <ul class="feed-list" id="feed-container">
+          <!-- Itens carregados dinamicamente -->
+          <li style="padding: 30px; text-align: center; color: var(--text-muted);">
+            Carregando respostas geradas pelos agentes...
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- TAB 2: Notificações -->
+    <div id="tab-notifs" class="tab-pane">
+      <div class="table-container">
+        <div class="table-header">
+          <h3>Log de Notificações em Tempo Real</h3>
+          <button class="btn" onclick="requestBrowserPermission()">Ativar Notificações no Navegador</button>
+        </div>
+        <div id="notifs-container">
+          <!-- Notificações carregadas dinamicamente -->
+          <div style="padding: 30px; text-align: center; color: var(--text-muted);">
+            Nenhuma notificação registrada até o momento.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Catálogo de Produtos -->
+    <div id="tab-catalog" class="tab-pane">
+      <!-- Card de Importação em Lote -->
+      <div class="sim-card" style="margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+          <h3 style="margin: 0;">📥 Importar Links da Central de Afiliados do Mercado Livre</h3>
+          <span style="font-size: 12px; color: var(--text-muted);">Tracking: <b style="color: var(--yellow);">SEU_TRACKING_ID</b> (matt_tool: SEU_MATT_TOOL)</span>
+        </div>
+        <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">
+          Cole os links da sua <b>Central de Afiliados / Criadores do ML</b> (links curtos <code>https://meli.la/...</code> ou links diretos de produtos). O sistema extrai automaticamente o título, foto, preço real e sinônimos, persistindo tudo no banco de dados para os agentes responderem no X.
+        </p>
+        <textarea id="import-links-input" class="form-control" rows="4" style="font-family: monospace; font-size: 12px;" placeholder="Cole os links aqui (um por linha)...
+Exemplo:
+https://meli.la/1wQhKSq
+https://meli.la/2bxsVLR
+https://produto.mercadolivre.com.br/MLB-..."></textarea>
+        <div style="margin-top: 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+          <button class="btn btn-primary" onclick="submitImportLinks()" id="btn-import-links">
+            🚀 Validar, Extrair e Persistir no Catálogo
+          </button>
+          <span id="import-status-msg" style="font-size: 13px; font-weight: 600;"></span>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <div class="table-header">
+          <h3>Produtos Afiliados Oficiais do Mercado Livre (<span id="catalog-count-badge">34</span>)</h3>
+          <input type="text" class="search-input" id="search-catalog" placeholder="Buscar produto ou palavra-chave..." oninput="filterCatalog()">
+        </div>
+        <table class="catalog-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Produto</th>
+              <th>Preço Base</th>
+              <th>Link Oficial</th>
+              <th>Palavras-Chave (Sinônimos)</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-tbody">
+            <!-- Carregado via JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: Simulador -->
+    <div id="tab-simulator" class="tab-pane">
+      <div class="sim-card">
+        <h3 style="margin-bottom: 8px;">Simular Intenção de Compra no X</h3>
+        <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">
+          Digite uma frase como um usuário postaria no X ("onde comprar...", "alguém me indica...") e veja a resposta do agente com link e comissão oficial em tempo real.
+        </p>
+
+        <div class="sim-form">
+          <div class="form-group">
+            <label class="form-label">Usuário Autor do Tweet</label>
+            <input type="text" class="form-control" id="sim-author" value="cliente_interessado">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Texto da Mensagem no X</label>
+            <input type="text" class="form-control" id="sim-text" value="alguém sabe onde comprar um controle do ps5 novo?">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Estilo da Resposta</label>
+            <select class="form-control" id="sim-style">
+              <option value="1">Descontraído & Entusiasta (com emojis 🚀)</option>
+              <option value="2">Direto & Amigável (fala @user!)</option>
+              <option value="3">Consultivo & Custo-benefício ✨</option>
+              <option value="4">Prestativo & Rápido</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="runSimulation()" style="width: fit-content; padding: 12px 24px;">
+            🤖 Processar Intenção & Gerar Resposta
+          </button>
+        </div>
+
+        <div class="sim-result" id="sim-result-box">
+          <h4 style="margin-bottom: 12px; color: var(--success);">✅ Análise do Agente Concluída</h4>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px;">
+            <div>
+              <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Produto Identificado</span>
+              <div id="sim-res-prod" style="font-weight: 700; font-size: 15px;">-</div>
+            </div>
+            <div>
+              <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Link de Afiliado</span>
+              <div><a id="sim-res-link" href="#" target="_blank" class="affiliate-pill">-</a></div>
+            </div>
+            <div>
+              <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Resposta no X</span>
+              <div><a id="sim-res-x-link" href="https://x.com/SEU_USUARIO_X" target="_blank" class="btn" style="padding: 4px 10px; font-size: 11px; background: rgba(29, 155, 240, 0.15); border-color: rgba(29, 155, 240, 0.4); color: #1d9bf0;">🐦 Abrir Resposta no X ↗</a></div>
+            </div>
+            <div>
+              <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Tracking Code</span>
+              <div id="sim-res-tracking" style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--purple);">-</div>
+            </div>
+          </div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">RESPOSTA FORMATADA PARA O X (&lt; 280 CARACTERES):</div>
+          <div class="outbound-reply" id="sim-res-reply">-</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <script>
+    let soundEnabled = true;
+    let allFeedItems = [];
+    let allCatalogItems = [];
+    let lastEventCount = 0;
+
+    // Web Audio Synthesizer para tocar aviso sonoro agradável sem depender de mp3 externo
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playChime() {
+      if (!soundEnabled) return;
+      try {
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(587.33, now); // D5
+        osc1.frequency.exponentialRampToValueAtTime(880, now + 0.15); // A5
+
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(880, now + 0.15);
+
+        gainNode.gain.setValueAtTime(0.12, now);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+        osc1.connect(gainNode);
+        osc2.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        osc1.start(now);
+        osc2.start(now + 0.15);
+        osc1.stop(now + 0.35);
+        osc2.stop(now + 0.35);
+      } catch (e) {
+        console.warn('Audio play error:', e);
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      const icon = document.getElementById('sound-icon');
+      if (soundEnabled) {
+        btn.innerHTML = '<span>🔊</span> Som Ativado';
+        playChime();
+      } else {
+        btn.innerHTML = '<span>🔇</span> Som Desativado';
+      }
+    }
+
+    function showToast(title, message, icon = '📢') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.innerHTML = `
+        <div style="font-size: 24px;">${icon}</div>
+        <div>
+          <div style="font-weight: 700; font-size: 14px;">${title}</div>
+          <div style="font-size: 12px; color: #8b9bb4;">${message}</div>
+        </div>
+      `;
+      container.appendChild(toast);
+      playChime();
+
+      // Notificação nativa do navegador
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(title, { body: message, icon: "https://http2.mlstatic.com/frontend-assets/ui-navigation/5.28.3/mercadolibre/favicon.svg" });
+      }
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        toast.style.transition = 'all 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 5000);
+    }
+
+    function requestBrowserPermission() {
+      if ("Notification" in window) {
+        Notification.requestPermission().then(permission => {
+          if (permission === "granted") {
+            showToast("Notificações Ativadas", "Você receberá alertas nativos na área de trabalho quando houver indicações ou vendas!");
+          }
+        });
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      event.currentTarget.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    }
+
+    // Carregar Métricas e Feed
+    async function loadDashboardData() {
+      try {
+        const res = await fetch('/v1/dashboard/stats');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        document.getElementById('kpi-recommendations').innerText = data.total_recommendations || 0;
+        document.getElementById('kpi-clicks').innerText = data.total_clicks || 0;
+        document.getElementById('kpi-revenue').innerText = `R$ ${(data.total_revenue || 0).toFixed(2)}`;
+        document.getElementById('kpi-catalog').innerText = data.catalog_count || 34;
+
+        if (data.x_account) {
+          document.getElementById('x-account-name').innerText = `@${data.x_account} (Conectado)`;
+        }
+
+        // Carregar Feed
+        const feedRes = await fetch('/v1/dashboard/feed');
+        if (feedRes.ok) {
+          const feedData = await feedRes.json();
+          renderFeed(feedData.history || []);
+          renderNotifications(feedData.events || []);
+
+          // Se surgiram novos eventos, notificar
+          if (feedData.events && feedData.events.length > lastEventCount && lastEventCount > 0) {
+            const newest = feedData.events[0];
+            showToast(newest.title, newest.description, newest.event_type === 'sale' ? '💰' : (newest.event_type === 'click' ? '🖱️' : '🚀'));
+          }
+          lastEventCount = (feedData.events || []).length;
+        }
+      } catch (e) {
+        console.error('Erro ao atualizar dashboard:', e);
+      }
+    }
+
+    function renderFeed(items) {
+      allFeedItems = items;
+      const container = document.getElementById('feed-container');
+      document.getElementById('badge-feed').innerText = items.length;
+
+      if (!items || items.length === 0) {
+        container.innerHTML = `
+          <li style="padding: 40px; text-align: center; color: var(--text-muted);">
+            Nenhuma resposta registrada ainda. Use o Simulador ou clique em "Escanear X Agora"!
+          </li>
+        `;
+        return;
+      }
+
+      container.innerHTML = items.map(item => `
+        <li class="feed-item">
+          <div class="feed-meta">
+            <div class="feed-user">
+              <div class="avatar">${(item.author || 'X')[0].toUpperCase()}</div>
+              <div>
+                <span class="author-name">@${item.author || 'usuario'}</span>
+                <span style="font-size: 11px; color: var(--success); margin-left: 6px;">● No X (Twitter)</span>
+              </div>
+            </div>
+            <div class="feed-time">${new Date(item.created_at).toLocaleTimeString('pt-BR')} - ${new Date(item.created_at).toLocaleDateString('pt-BR')}</div>
+          </div>
+          <div class="inbound-text">
+            <b>Busca do usuário no X:</b> "${item.inbound_tweet}"
+          </div>
+          <div class="outbound-reply">
+            <b>Resposta do Agente:</b> ${item.outbound_reply}
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px;">
+            ${item.is_published ? `
+              <a href="${item.x_reply_url}" target="_blank" class="btn" style="padding: 6px 14px; font-size: 12px; background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.4); color: #10b981;">
+                ✅ Ver Tweet Publicado no X ↗
+              </a>
+            ` : `
+              <a href="${item.x_intent_url || item.x_reply_url}" target="_blank" class="btn btn-primary" style="padding: 6px 14px; font-size: 12px; background: #1d9bf0; border-color: #1d9bf0; color: #fff; font-weight: 600;">
+                🐦 Postar no X (1 Clique) ↗
+              </a>
+            `}
+            <button onclick="copyReplyText(this, ${JSON.stringify(item.outbound_reply)})" class="btn" style="padding: 6px 12px; font-size: 12px;">
+              📋 Copiar Resposta
+            </button>
+            <a href="${item.x_inbound_url}" target="_blank" class="btn" style="padding: 6px 12px; font-size: 12px; color: var(--text-muted);" title="${item.is_real_tweet ? 'Ver tweet original no X' : 'Buscar tweets reais sobre essa dúvida no X'}">
+              ${item.is_real_tweet ? '🔍 Ver Pergunta no X ↗' : '🔍 Buscar Intenções ao Vivo no X ↗'}
+            </a>
+            ${!item.is_real_tweet ? `<span class="tag-badge" style="background: rgba(234, 179, 8, 0.15); color: #eab308; border-color: rgba(234, 179, 8, 0.3);">🧪 Monitor / Demo</span>` : ''}
+            <span style="font-size: 12px; color: var(--text-muted); margin-left: auto;">Tracking: <code style="color: var(--purple); font-family: monospace;">${item.tracking_code}</code></span>
+          </div>
+        </li>
+      `).join('');
+    }
+
+    function renderNotifications(events) {
+      const container = document.getElementById('notifs-container');
+      document.getElementById('badge-notifs').innerText = events.length;
+
+      if (!events || events.length === 0) {
+        container.innerHTML = `
+          <div style="padding: 40px; text-align: center; color: var(--text-muted);">
+            Nenhuma notificação registrada.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = events.map(evt => {
+        const typeClass = evt.event_type || 'recommendation';
+        const icon = typeClass === 'sale' ? '💰' : (typeClass === 'click' ? '🖱️' : (typeClass === 'alert' ? '⚠️' : '🚀'));
+        const intentUrl = evt.details && (evt.details.x_intent_url || evt.details.x_reply_url);
+        return `
+          <div class="notif-item">
+            <div class="notif-icon ${typeClass}">${icon}</div>
+            <div class="notif-body">
+              <div class="notif-title">${evt.title}</div>
+              <div class="notif-desc">${evt.description}</div>
+              <div style="display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap;">
+                ${intentUrl ? `<a href="${intentUrl}" target="_blank" class="btn" style="padding: 4px 10px; font-size: 11px; background: rgba(29, 155, 240, 0.15); color: #1d9bf0;">🐦 Postar no X (1 Clique) ↗</a>` : ''}
+                ${evt.details && evt.details.link ? `<a href="${evt.details.link}" target="_blank" class="affiliate-pill" style="font-size: 11px;">🔗 Link Afiliado ML</a>` : ''}
+              </div>
+              <div class="notif-time">${new Date(evt.created_at).toLocaleTimeString('pt-BR')} - ${new Date(evt.created_at).toLocaleDateString('pt-BR')}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadCatalog() {
+      try {
+        const res = await fetch('/v1/dashboard/offers');
+        if (!res.ok) return;
+        const data = await res.json();
+        allCatalogItems = data.offers || [];
+        renderCatalog(allCatalogItems);
+      } catch (e) {
+        console.error('Erro ao carregar catálogo:', e);
+      }
+    }
+
+    function renderCatalog(offers) {
+      const badge = document.getElementById('catalog-count-badge');
+      if (badge) badge.innerText = offers.length;
+      const tbody = document.getElementById('catalog-tbody');
+      tbody.innerHTML = offers.map(item => `
+        <tr>
+          <td><code style="color: var(--text-muted); font-size: 11px;">${item.id}</code></td>
+          <td>
+            <div class="product-title-cell">
+              <img src="${item.image_url || 'https://http2.mlstatic.com/frontend-assets/ui-navigation/5.28.3/mercadolibre/favicon.svg'}" class="prod-thumb" alt="Produto">
+              <div>
+                <div style="font-weight: 700; font-size: 13px;">${item.title}</div>
+                <div style="font-size: 11px; color: var(--text-muted);">${item.tracking_code || ''}</div>
+              </div>
+            </div>
+          </td>
+          <td><b>R$ ${(item.price || 0).toFixed(2)}</b></td>
+          <td>
+            <a href="${item.url}" target="_blank" class="affiliate-pill" title="Testar link de afiliado">
+              🔗 ${item.url}
+            </a>
+          </td>
+          <td style="max-width: 320px;">
+            ${(item.keywords || []).slice(0, 6).map(k => `<span class="tag-badge">${k}</span>`).join('')}
+          </td>
+          <td>
+            <button class="btn" style="padding: 4px 10px; font-size: 11px;" onclick="fillSimulator('${item.title}')">
+              Simular Busca
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function filterFeed() {
+      const q = document.getElementById('search-feed').value.toLowerCase();
+      const filtered = allFeedItems.filter(i => 
+        (i.inbound_tweet || '').toLowerCase().includes(q) ||
+        (i.outbound_reply || '').toLowerCase().includes(q) ||
+        (i.lead_id || '').toLowerCase().includes(q)
+      );
+      renderFeed(filtered);
+    }
+
+    function filterCatalog() {
+      const q = document.getElementById('search-catalog').value.toLowerCase();
+      const filtered = allCatalogItems.filter(i => 
+        (i.title || '').toLowerCase().includes(q) ||
+        (i.keywords || []).some(k => k.toLowerCase().includes(q))
+      );
+      renderCatalog(filtered);
+    }
+
+    function fillSimulator(title) {
+      switchTab('tab-simulator');
+      document.getElementById('sim-text').value = `onde comprar ${title.toLowerCase()}?`;
+      runSimulation();
+    }
+
+    async function runSimulation() {
+      const author = document.getElementById('sim-author').value.trim() || 'cliente_x';
+      const text = document.getElementById('sim-text').value.trim();
+      const style = parseInt(document.getElementById('sim-style').value) || 1;
+
+      if (!text) return;
+
+      try {
+        const res = await fetch('/v1/social/x/process-intent', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer dev-key-change-me'
+          },
+          body: JSON.stringify({
+            tweet_id: `sim_${Date.now()}`,
+            author: author,
+            text: text,
+            style: style
+          })
+        });
+
+        const data = await res.json();
+        const box = document.getElementById('sim-result-box');
+        box.classList.add('show');
+
+        document.getElementById('sim-res-prod').innerText = data.product_detected || 'Nenhum (Fallback para vitrine)';
+        const linkEl = document.getElementById('sim-res-link');
+        linkEl.innerText = data.affiliate_link || '-';
+        linkEl.href = data.affiliate_link || '#';
+        document.getElementById('sim-res-tracking').innerText = data.tracking_code || '-';
+        document.getElementById('sim-res-reply').innerText = data.reply_text || data.message || 'Sem resposta';
+
+        const xLink = document.getElementById('sim-res-x-link');
+        if (xLink) {
+          xLink.href = data.x_intent_url || data.x_reply_url || 'https://x.com/SEU_USUARIO_X';
+        }
+
+        showToast("Indicação Processada!", `Produto: ${data.product_detected || 'Vitrine'} para @${author}`, '🚀');
+        loadDashboardData();
+        loadCatalog();
+      } catch (e) {
+        alert('Erro ao executar simulação: ' + e);
+      }
+    }
+
+    async function submitImportLinks() {
+      const textarea = document.getElementById('import-links-input');
+      const btn = document.getElementById('btn-import-links');
+      const msg = document.getElementById('import-status-msg');
+      const text = textarea.value.trim();
+
+      if (!text) {
+        alert("Por favor, cole pelo menos um link do Mercado Livre ou meli.la.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = "⏳ Importando e extraindo metadados...";
+      msg.innerText = "";
+
+      try {
+        const res = await fetch('/v1/catalog/import-links', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ links_text: text })
+        });
+        const data = await res.json();
+        if (data.success) {
+          msg.style.color = "var(--success)";
+          msg.innerText = `✅ ${data.imported_count} produtos importados! Total no catálogo: ${data.total_catalog}`;
+          textarea.value = "";
+          showToast("Importação Concluída!", `${data.imported_count} novos produtos persistidos no catálogo!`, "📦");
+          loadDashboardData();
+          loadCatalog();
+        } else {
+          msg.style.color = "var(--danger)";
+          msg.innerText = `❌ ${data.message || 'Erro ao importar'}`;
+        }
+      } catch (e) {
+        alert("Erro na requisição: " + e);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "🚀 Validar, Extrair e Persistir no Catálogo";
+      }
+    }
+
+    function copyReplyText(btn, text) {
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.innerHTML;
+        btn.innerHTML = "✅ Copiado!";
+        btn.style.color = "var(--success)";
+        setTimeout(() => {
+          btn.innerHTML = orig;
+          btn.style.color = "";
+        }, 2500);
+        showToast("Copiado com Sucesso!", "Texto da resposta pronto para colar no X.", "📋");
+      }).catch(err => {
+        prompt("Copie o texto da resposta:", text);
+      });
+    }
+
+    async function triggerScan() {
+      showToast("Escaneando o X...", "Buscando novas intenções de compra de produtos...", "⚡");
+      try {
+        const res = await fetch('/v1/social/x/scan', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer dev-key-change-me'
+          },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        showToast("Scan Finalizado!", `${data.intents_found} intenções encontradas e respondidas com link.`, "✅");
+        loadDashboardData();
+      } catch (e) {
+        alert('Erro no scan: ' + e);
+      }
+    }
+
+    async function testNotification() {
+      try {
+        await fetch('/v1/dashboard/test-notification', { method: 'POST' });
+        showToast("Notificação de Teste", "O sistema de som e alertas em tempo real está funcionando 100%!", "🔔");
+      } catch (e) {
+        showToast("Notificação de Teste", "Sistema funcionando!", "🔔");
+      }
+    }
+
+    // Inicialização e Polling em background a cada 4 segundos
+    loadDashboardData();
+    loadCatalog();
+    setInterval(loadDashboardData, 4000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY data/mercadolivre/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY data/mercadolivre /app
+COPY scripts/ml_fetcher_daemon.py /app/daemon.py
+
+CMD ["python", "daemon.py"]

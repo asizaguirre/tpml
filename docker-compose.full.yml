@@ -1,0 +1,231 @@
+services:
+  # ==================== INFRAESTRUTURA ====================
+  postgres:
+    image: postgres:16-alpine
+    container_name: trafego-postgres
+    environment:
+      POSTGRES_DB: trafego_pago
+      POSTGRES_USER: trafego
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trafego -d trafego_pago"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: trafego-redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+  # ==================== N8N ====================
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: trafego-n8n
+    environment:
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - N8N_EDITOR_BASE_URL=http://localhost:5678
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+      - TZ=America/Sao_Paulo
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=trafego_pago
+      - DB_POSTGRESDB_USER=trafego
+      - DB_POSTGRESDB_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:?Set N8N_USER in .env}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:?Set N8N_PASSWORD in .env}
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      - N8N_LOG_LEVEL=info
+      - N8N_METRICS=true
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - FASTAPI_BASE_URL=http://fastapi:8000
+      - FASTAPI_API_KEY=${FASTAPI_API_KEY:?Set FASTAPI_API_KEY in .env}
+      - CRM_WEBHOOK_URL=${CRM_WEBHOOK_URL:-http://fastapi:8000}
+      - MESSAGING_WEBHOOK_URL=${MESSAGING_WEBHOOK_URL:-http://fastapi:8000}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n-workflows:/workflows:ro
+    ports:
+      - "5678:5678"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+  # ==================== FASTAPI BACKEND ====================
+  fastapi:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.fastapi
+    container_name: trafego-fastapi
+    environment:
+      - DATABASE_URL=postgresql+psycopg2://trafego:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/trafego_pago
+      - REDIS_URL=redis://redis:6379/0
+      - FASTAPI_API_KEY=${FASTAPI_API_KEY:?Set FASTAPI_API_KEY in .env}
+      - ML_AFFILIATE_CONFIG=/app/data/mercadolivre/affiliate_config.json
+      - PYTHONPATH=/app
+    volumes:
+      - ./apps/api:/app
+      - ./data:/app/data
+      - ./logs:/app/logs
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - trafego-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ==================== WORKER: ML AFFILIATE FETCHER ====================
+  ml-fetcher:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.ml-fetcher
+    container_name: trafego-ml-fetcher
+    environment:
+      - ML_CONFIG=/app/data/mercadolivre/affiliate_config.json
+      - FASTAPI_URL=http://fastapi:8000
+      - FASTAPI_API_KEY=${FASTAPI_API_KEY:?Set FASTAPI_API_KEY in .env}
+      - FETCH_INTERVAL_HOURS=6
+    volumes:
+      - ./data:/app/data:ro
+      - ./logs:/app/logs
+    depends_on:
+      - fastapi
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+  # ==================== WORKER: ORGANIC CONTENT GENERATOR ====================
+  organic-worker:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.organic-worker
+    container_name: trafego-organic-worker
+    environment:
+      - FASTAPI_URL=http://fastapi:8000
+      - FASTAPI_API_KEY=${FASTAPI_API_KEY:?Set FASTAPI_API_KEY in .env}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - GENERATE_INTERVAL_MINUTES=30
+    volumes:
+      - ./data:/app/data:ro
+      - ./logs:/app/logs
+    depends_on:
+      - fastapi
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+  # ==================== MONITORAMENTO ====================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: trafego-prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: trafego-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:?Set GRAFANA_USER in .env}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD in .env}
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+  # ==================== LOG AGGREGATION ====================
+  loki:
+    image: grafana/loki:latest
+    container_name: trafego-loki
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:latest
+    container_name: trafego-promtail
+    volumes:
+      - ./logs:/var/log/trafego:ro
+      - ./monitoring/promtail.yml:/etc/promtail/config.yml:ro
+    depends_on:
+      - loki
+    networks:
+      - trafego-net
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  n8n_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+
+networks:
+  trafego-net:
+    driver: bridge

@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="claude:viewport-fit-sides" content="cover">
+    <title>Dashboard Agentes - Buyer Intent + Product Matching</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap">
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Space Grotesk', 'sans-serif'],
+                        body: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        success: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                        },
+                        warning: {
+                            50: '#fffbeb',
+                            100: '#fef3c7',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
+                        },
+                        danger: {
+                            50: '#fef2f2',
+                            100: '#fee2e2',
+                            500: '#ef4444',
+                            600: '#dc2626',
+                            700: '#b91c1c',
+                        },
+                        surface: {
+                            light: '#ffffff',
+                            dark: '#1e293b',
+                        },
+                        border: {
+                            light: '#e2e8f0',
+                            dark: '#334155',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --fg: #0f172a;
+            --muted: #64748b;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --accent: #0ea5e9;
+            --accent-fg: #ffffff;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --surface: #ffffff;
+            --header-bg: #ffffff;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root:not([data-theme="light"]) {
+                --bg: #0f172a;
+                --fg: #f1f5f9;
+                --muted: #94a3b8;
+                --card: #1e293b;
+                --border: #334155;
+                --accent: #38bdf8;
+                --accent-fg: #0c4a6e;
+                --success: #4ade80;
+                --warning: #fbbf24;
+                --danger: #f87171;
+                --surface: #1e293b;
+                --header-bg: #1e293b;
+                color-scheme: dark;
+            }
+        }
+
+        :root[data-theme="dark"] {
+            --bg: #0f172a;
+            --fg: #f1f5f9;
+            --muted: #94a3b8;
+            --card: #1e293b;
+            --border: #334155;
+            --accent: #38bdf8;
+            --accent-fg: #0c4a6e;
+            --success: #4ade80;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --surface: #1e293b;
+            --header-bg: #1e293b;
+            color-scheme: dark;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        .sidebar {
+            background: var(--card);
+            border-right: 1px solid var(--border);
+            z-index: 50;
+        }
+
+        .nav-link.active {
+            background: color-mix(in srgb, var(--accent) 12%, var(--card));
+            color: var(--accent);
+        }
+
+        .legacy-dashboard-frame {
+            display: block;
+            width: 100%;
+            min-height: 75vh;
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            background: var(--card);
+        }
+
+        .sidebar.desktop-visible {
+            display: flex;
+        }
+
+        .mobile-nav {
+            display: none;
+        }
+
+        @media (max-width: 1023px) {
+            .sidebar {
+                position: fixed;
+                inset: 0 auto 0 0;
+                width: min(18rem, calc(100vw - 3rem));
+                padding-top: env(safe-area-inset-top, 0px);
+                transform: translateX(-100%);
+                transition: transform 0.2s ease;
+                display: flex;
+            }
+
+            .sidebar.mobile-open {
+                transform: translateX(0);
+            }
+
+            .mobile-nav {
+                display: flex;
+                overflow-x: auto;
+                gap: 0.5rem;
+                padding: 0.75rem 1rem;
+                border-bottom: 1px solid var(--border);
+                background: var(--card);
+                scrollbar-width: thin;
+            }
+
+            .mobile-nav .nav-link {
+                flex: 0 0 auto;
+                white-space: nowrap;
+            }
+        }
+
+        .stat-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+        }
+
+        .agent-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            transition: all 0.2s ease;
+        }
+
+        .agent-card:hover {
+            border-color: var(--accent);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status-active { background: var(--success); }
+        .status-idle { background: var(--warning); }
+        .status-error { background: var(--danger); }
+        .status-paused { background: var(--muted); }
+
+        .log-entry {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .log-info { color: var(--accent); }
+        .log-success { color: var(--success); }
+        .log-warning { color: var(--warning); }
+        .log-error { color: var(--danger); }
+        .log-meta { color: var(--muted); }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+            background: var(--muted);
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .badge-catalog { background: var(--primary-100); color: var(--primary-700); }
+        .badge-dynamic { background: var(--warning-50); color: var(--warning-700); }
+        .badge-responded { background: var(--success-50); color: var(--success-700); }
+        .badge-pending { background: var(--muted); color: var(--fg); }
+
+        @media (prefers-color-scheme: dark) {
+            .badge-catalog { background: rgba(14, 165, 233, 0.2); color: #7dd3fc; }
+            .badge-dynamic { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+            .badge-responded { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+            .badge-pending { background: #475569; color: #f1f5f9; }
+        }
+
+        .theme-toggle {
+            background: var(--card);
+            border: 1px solid var(--border);
+        }
+
+        .theme-toggle:hover {
+            background: var(--border);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: var(--accent-fg);
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        .btn-secondary {
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--fg);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border);
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+            background: var(--surface);
+            position: sticky;
+            top: 0;
+        }
+
+        tr:hover td {
+            background: var(--surface);
+        }
+
+        .empty-state {
+            padding: 48px 24px;
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body class="font-body antialiased">
+    <!-- Header Band -->
+    <div style="position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--header-bg); border-bottom: 1px solid var(--border);"></div>
+
+    <div class="flex h-screen overflow-hidden">
+        <!-- Sidebar -->
+        <aside class="sidebar w-64 flex flex-col hidden lg:flex">
+            <div class="p-4 border-b border-border">
+                <h1 class="font-display text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <svg class="w-6 h-6 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                    Agentes IA
+                </h1>
+                <p class="text-xs text-slate-500 mt-1">Tráfego Pago + Orgânico</p>
+            </div>
+
+            <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+                <a href="#overview" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors active">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                    Visão Geral
+                </a>
+                <a href="#buyer-intent" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    Buyer Intent (X)
+                </a>
+                <a href="#product-match" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    Product Matching (ML)
+                </a>
+                <a href="#pipeline" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    Pipeline Completo
+                </a>
+                <a href="#recommendation-history" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012 2v2m-2 7 2 2 4-4"/></svg>
+                    Histórico de recomendações
+                </a>
+                <a href="#logs" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                    Logs & Debug
+                </a>
+                <a href="#configuration" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Configuração do sistema
+                </a>
+                <a href="#legacy-dashboard" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h18v18H3zM3 9h18M9 21V9"/></svg>
+                    Dashboard operacional
+                </a>
+            </nav>
+
+            <div class="p-4 border-t border-border">
+                <div class="flex items-center gap-3">
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between text-xs mb-1">
+                            <span class="text-slate-500">Próxima varredura</span>
+                            <span id="next-scan" class="font-mono text-slate-700 dark:text-slate-300">--:--</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div id="scan-progress" class="progress-fill bg-primary-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col overflow-hidden">
+            <!-- Top Bar -->
+            <header class="flex items-center justify-between px-6 py-4 border-b border-border bg-[var(--header-bg)] sticky top-0 z-20" style="top: env(safe-area-inset-top, 0px);">
+                <div class="flex items-center gap-4">
+                    <button id="sidebar-toggle" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    </button>
+                    <h2 id="page-title" class="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">Visão Geral</h2>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-border">
+                        <span class="status-dot status-active"></span>
+                        <span class="text-sm font-medium text-slate-700 dark:text-slate-300">Sistema Ativo</span>
+                    </div>
+
+                    <button id="theme-toggle" class="theme-toggle p-2 rounded-lg" aria-label="Alternar tema">
+                        <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                        <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                    </button>
+
+                    <div class="flex items-center gap-2">
+                        <button id="btn-refresh" class="btn-secondary p-2 rounded-lg" aria-label="Atualizar dados">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        </button>
+                        <button id="btn-run-scan" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium" aria-label="Executar varredura manual">
+                            <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            Varredura Agora
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Page Content -->
+            <div class="flex-1 overflow-y-auto">
+                <nav class="mobile-nav" aria-label="Navegação principal">
+                    <a href="#overview" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Visão Geral</a>
+                    <a href="#buyer-intent" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Buyer Intent (X)</a>
+                    <a href="#product-match" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Product Matching (ML)</a>
+                    <a href="#pipeline" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Pipeline</a>
+                    <a href="#recommendation-history" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Histórico</a>
+                    <a href="#logs" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Logs</a>
+                    <a href="#configuration" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Configuração</a>
+                    <a href="#legacy-dashboard" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Dashboard operacional</a>
+                </nav>
+                <div class="p-6" style="padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));">
+                <!-- Overview Section -->
+                <section id="overview" class="page-section">
+                    <div class="mb-6">
+                        <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Métricas Principais</h3>
+                        <p class="text-sm text-slate-500 mt-1">Resumo das últimas 24 horas dos agentes de intenção e matching</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                        <!-- Stat Cards -->
+                        <article class="stat-card rounded-xl p-5">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">Tweets Escaneados</p>
+                                    <p id="stat-tweets-scanned" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center gap-2 text-xs">
+                                <span class="badge badge-catalog">Tempo real</span>
+                                <span class="text-slate-500">atualizado há <span id="stat-tweets-time">--</span></span>
+                            </div>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">Intenções Detectadas</p>
+                                    <p id="stat-intents-found" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-success-100 dark:bg-success-900/30 flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-success-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center gap-2 text-xs">
+                                <span class="badge badge-responded">Com match</span>
+                                <span id="stat-intents-matched" class="text-slate-500">-- match catálogo</span>
+                            </div>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">Produtos Encontrados (ML)</p>
+                                    <p id="stat-products-found" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-warning-100 dark:bg-warning-900/30 flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-warning-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center gap-2 text-xs">
+                                <span class="badge badge-catalog" id="badge-catalog-count">0 catálogo</span>
+                                <span class="badge badge-dynamic" id="badge-dynamic-count">0 dinâmico</span>
+                            </div>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">Respostas Enviadas</p>
+                                    <p id="stat-replies-sent" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center gap-2 text-xs">
+                                <span class="badge badge-responded" id="badge-replied">0 publicadas</span>
+                                <span class="badge badge-pending" id="badge-web-intent">0 Web Intent</span>
+                            </div>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">Recomendações inéditas pendentes</p>
+                                    <p id="stat-recommendations-pending" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/></svg>
+                                </div>
+                            </div>
+                            <div class="mt-4 text-xs text-slate-500">Validar histórico antes de aprovar</div>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <p class="text-sm text-slate-500">Comissão Estimada</p>
+                                    <p id="stat-commission" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">R$ --</p>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                                    <svg class="w-6 h-6 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
+                            </div>
+                            <div class="mt-4 flex items-center gap-2 text-xs">
+                                <span class="text-slate-500">Baseado em ofertas ativas</span>
+                            </div>
+                        </article>
+                    </div>
+
+                    <!-- Agent Status Cards -->
+                    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Cadeia de comando</h3>
+                            <p class="text-sm text-slate-500 mt-1">O comandante aprova; os sargentos coordenam especialidades; soldados executam as tarefas atribuídas.</p>
+                        </div>
+                        <button id="btn-create-agent" class="btn-secondary px-4 py-2 rounded-lg text-sm font-medium">Criar agente</button>
+                    </div>
+                    <div id="agent-hierarchy" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6"></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Buyer Intent Agent -->
+                        <article class="agent-card rounded-xl p-5">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                                        <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100">Agente Buyer Intent (X)</h4>
+                                        <p class="text-sm text-slate-500">Busca tweets com intenção de compra</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span id="buyer-status-dot" class="status-dot status-active"></span>
+                                    <span id="buyer-status-text" class="text-sm font-medium text-slate-700 dark:text-slate-300">Ativo</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4 mb-4">
+                                <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                                    <p class="text-xs text-slate-500 mb-1">Última varredura</p>
+                                    <p id="buyer-last-scan" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--:--</p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                                    <p class="text-xs text-slate-500 mb-1">Tweets processados</p>
+                                    <p id="buyer-processed" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--</p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                                    <p class="text-xs text-slate-500 mb-1">Intenções válidas</p>
+                                    <p id="buyer-valid-intents" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--</p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                                    <p class="text-xs text-slate-500 mb-1">Taxa de match</p>
+                                    <p id="buyer-match-rate" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--%</p>
+                                </div>
+                            </div>
+
+                            <div class="border-t border-border pt-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-sm font-medium text-slate-700 dark:text-slate-300">Queries ativas</span>
+                                    <span id="buyer-query-count" class="text-xs text-slate-500">0/25</span>
+                                </div>
+                                <div class="progress-bar">
+                                    <div id="buyer-query-progress" class="progress-fill bg-blue-500" style="width: 0%"></div>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-2">Combina intenção de compra + palavras-chave do catálogo</p>
+                            </div>
+                        </article>
+
+                        <!-- Product Matching Agent -->
+                        <article class="agent-card rounded-xl p-5">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                                        <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100">Agente Product Matching (ML)</h4>
+                                        <p class="text-sm text-slate-500">Encontra produtos iguais/similares no Mercado Livre</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span id="matcher-status-dot" class="status-dot status-active"></span>
+                                    <span id="matcher-status-text" class="text-sm font-medium text-slate-700 dark:text-slate-300">Ativo</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4 mb-4">
+                                <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                                    <p class="text-xs text-slate-500 mb-1">Catálogo verificado</p>
+                                    <p id="matcher-catalog-count" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">5 produtos</p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                                    <p class="text-xs text-slate-500 mb-1">Buscas dinâmicas</p>
+                                    <p id="matcher-dynamic-searches" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--</p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                                    <p class="text-xs text-slate-500 mb-1">Match catálogo</p>
+                                    <p id="matcher-catalog-matches" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--</p>
+                                </div>
+                                <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+                                    <p class="text-xs text-slate-500 mb-1">Match dinâmico</p>
+                                    <p id="matcher-dynamic-matches" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--</p>
+                                </div>
+                            </div>
+
+                            <div class="border-t border-border pt-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-sm font-medium text-slate-700 dark:text-slate-300">Comissão média estimada</span>
+                                    <span id="matcher-avg-commission" class="text-sm font-medium text-emerald-600 dark:text-emerald-400">R$ --</span>
+                                </div>
+                                <div class="progress-bar">
+                                    <div id="matcher-commission-progress" class="progress-fill bg-emerald-500" style="width: 0%"></div>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-2">Prioriza catálogo verificado (meli.la) → fallback busca dinâmica API ML</p>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- Buyer Intent Section -->
+                <section id="buyer-intent" class="page-section hidden">
+                    <div class="mb-6 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Tweets com Intenção de Compra</h3>
+                            <p class="text-sm text-slate-500 mt-1">Tweets detectados pelo agente via API X (Recent Search) + padrões de intenção</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <select id="buyer-filter" class="btn-secondary px-3 py-2 rounded-lg text-sm">
+                                <option value="all">Pendentes de aprovação</option>
+                                <option value="published">Já recomendados (bloqueados)</option>
+                                <option value="archived">Arquivados</option>
+                            </select>
+                            <button id="buyer-refresh" class="btn-secondary p-2 rounded-lg" aria-label="Atualizar">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="recommendation-notice" class="stat-card rounded-xl p-4 mb-4 text-sm text-slate-600 dark:text-slate-300">O comandante só pode aprovar produtos ainda não recomendados. O histórico também inclui itens arquivados.</div>
+                    <div class="table-container">
+                        <table id="buyer-table">
+                            <thead>
+                                <tr>
+                                    <th class="w-10">#</th>
+                                    <th>Autor</th>
+                                    <th>Tweet (Trecho)</th>
+                                    <th>Produto Detectado</th>
+                                    <th>Intenção</th>
+                                    <th class="w-32">Match</th>
+                                    <th class="w-24">Status</th>
+                                    <th class="w-28">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="buyer-tbody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="buyer-empty" class="empty-state hidden">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <p>Nenhum tweet com intenção de compra encontrado</p>
+                        <p class="text-sm mt-1">Execute uma varredura ou aguarde o cron (a cada 15 min)</p>
+                    </div>
+                </section>
+
+                <!-- Product Matching Section -->
+                <section id="product-match" class="page-section hidden">
+                    <div class="mb-6 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Matching de Produtos Mercado Livre</h3>
+                            <p class="text-sm text-slate-500 mt-1">Produtos encontrados: catálogo verificado (meli.la) ou busca dinâmica via API</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <select id="matcher-filter" class="btn-secondary px-3 py-2 rounded-lg text-sm">
+                                <option value="all">Todos</option>
+                                <option value="catalog">Catálogo Verificado</option>
+                                <option value="dynamic">Busca Dinâmica</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Catalog Products -->
+                    <div class="mb-8">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <h4 class="font-display font-medium text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                                <span class="badge badge-catalog" id="catalog-heading-count">Ofertas Afiliadas ML (atualizadas do banco)</span>
+                            </h4>
+                            <button id="catalog-refresh" class="btn-secondary px-3 py-2 rounded-lg text-sm">Atualizar ofertas</button>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-4">Ofertas ativas carregadas do banco. Itens já recomendados permanecem no histórico; novos pares ficam para aprovação do comandante.</p>
+                        <div class="hidden">
+                            <span class="badge badge-catalog">Catálogo Verificado (5 produtos)</span>
+                        </div><!-- legacy catalog badge -->
+                        <!-- catalog section -->
+                        <div class="hidden">
+                            <h4 class="font-display font-medium text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
+                            <span class="badge badge-catalog">Catálogo Verificado (5 produtos)</span>
+                            Produtos com links meli.la confirmados e comissionados
+                        </h4>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="catalog-grid">
+                            <!-- Ofertas persistidas populadas pela API -->
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Matches -->
+                    <div id="dynamic-matches-section" class="hidden">
+                        <h4 class="font-display font-medium text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
+                            <span class="badge badge-dynamic">Buscas Dinâmicas Recentes</span>
+                            Produtos encontrados via API ML para intenções fora do catálogo
+                        </h4>
+                        <div class="table-container">
+                            <table id="dynamic-table">
+                                <thead>
+                                    <tr>
+                                        <th>Produto Buscado</th>
+                                        <th>Melhor Match ML</th>
+                                        <th>Preço</th>
+                                        <th>Desconto</th>
+                                        <th>Comissão Est.</th>
+                                        <th>Reputação</th>
+                                        <th class="w-36">Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dynamic-tbody">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="dynamic-empty" class="empty-state hidden">
+                            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                            <p>Nenhuma busca dinâmica realizada ainda</p>
+                            <p class="text-sm mt-1">Ocorre automaticamente quando não há match no catálogo</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Pipeline Section -->
+                <section id="pipeline" class="page-section hidden">
+                    <div class="mb-6">
+                        <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Pipeline Completo: Intenção → Match → Resposta</h3>
+                        <p class="text-sm text-slate-500 mt-1">Visualização do fluxo end-to-end do agente dinâmico</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                        <!-- Stage 1: Scan X -->
+                        <article class="stat-card rounded-xl p-5 relative">
+                            <div class="absolute -top-3 left-4 w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold">1</div>
+                            <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100 mb-3 pt-2">Varredura no X (Twitter)</h4>
+                            <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Cron a cada 15 min + Webhook ingest</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>25 queries otimizadas (intenção + catálogo)</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>API X Recent Search (Bearer Token)</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Filtro: lang:pt -is:retweet -is:reply</li>
+                            </ul>
+                            <div class="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                                <div class="text-xs text-blue-700 dark:text-blue-300">Output: Lista de tweets com intenção detectada</div>
+                            </div>
+                        </article>
+
+                        <!-- Stage 2: Detect Intent -->
+                        <article class="stat-card rounded-xl p-5 relative">
+                            <div class="absolute -top-3 left-4 w-6 h-6 rounded-full bg-purple-500 text-white flex items-center justify-center text-sm font-bold">2</div>
+                            <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100 mb-3 pt-2">Detecção de Intenção</h4>
+                            <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-purple-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>10 padrões regex (onde comprar, alguém indica, etc.)</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-purple-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Limpeza: remove ruído (barato, hoje, por favor...)</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-purple-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Confiança padrão: 92%</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-purple-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Output: product_name limpo + intent_confidence</li>
+                            </ul>
+                            <div class="mt-4 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
+                                <div class="text-xs text-purple-700 dark:text-purple-300">Ex: "tenis fila corrida" → confidence 0.92</div>
+                            </div>
+                        </article>
+
+                        <!-- Stage 3: Match Catalog -->
+                        <article class="stat-card rounded-xl p-5 relative">
+                            <div class="absolute -top-3 left-4 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-sm font-bold">3</div>
+                            <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100 mb-3 pt-2">Match Catálogo Verificado</h4>
+                            <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-emerald-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>5 produtos com links meli.la confirmados</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-emerald-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Scoring por palavras-chave (peso composto)</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-emerald-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Validação: link deve ser https://meli.la/</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-emerald-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Se match → usa link verificado + tracking_code</li>
+                            </ul>
+                            <div class="mt-4 p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
+                                <div class="text-xs text-emerald-700 dark:text-emerald-300">Produtos: Tênis Fila, Ventilador Ventisol, Galaxy Z Flip, Cadeira Python, Garrafa Nórdica</div>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                        <!-- Stage 4: Dynamic Search -->
+                        <article class="stat-card rounded-xl p-5 relative">
+                            <div class="absolute -top-3 left-4 w-6 h-6 rounded-full bg-warning-500 text-white flex items-center justify-center text-sm font-bold">4</div>
+                            <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100 mb-3 pt-2">Busca Dinâmica Mercado Livre</h4>
+                            <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-warning-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Fallback quando sem match no catálogo</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-warning-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>API ML: search?q=produto&limit=10&sort=relevance</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-warning-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Filtros: novo, buy_it_now, reputação green/yellow</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-warning-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Scoring: desconto×2 + comissão×0.5 + reputação</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-warning-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Gera link comissionado: matt_tool=SEU_MATT_TOOL&matt_word=SEU_MATT_WORD</li>
+                            </ul>
+                        </article>
+
+                        <!-- Stage 5: Response & Persist -->
+                        <article class="stat-card rounded-xl p-5 relative">
+                            <div class="absolute -top-3 left-4 w-6 h-6 rounded-full bg-pink-500 text-white flex items-center justify-center text-sm font-bold">5</div>
+                            <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100 mb-3 pt-2">Resposta + Persistência</h4>
+                            <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-pink-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Formata resposta <280 chars (4 templates rotativos)</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-pink-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Publica via OAuth 2.0 → fallback Web Intent URL</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-pink-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Cria/atualiza Conversation no dashboard (evita duplicata)</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-pink-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Registra Offer se nova (source: dynamic ou catalog_verified)</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-pink-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Marca responded=true + responded_at + x_post_mode</li>
+                            </ul>
+                            <div class="mt-4 p-3 bg-pink-50 dark:bg-pink-900/20 rounded-lg">
+                                <div class="text-xs text-pink-700 dark:text-pink-300">Verifica tweet_id + author antes de responder (idempotência)</div>
+                            </div>
+                        </article>
+                    </div>
+
+                    <!-- Flow Diagram -->
+                    <div class="stat-card rounded-xl p-6">
+                        <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100 mb-4">Fluxo Visual</h4>
+                        <div class="overflow-x-auto">
+                            <svg viewBox="0 0 1000 200" class="w-full max-w-5xl" style="max-height: 200px;" preserveAspectRatio="xMidYMid meet">
+                                <defs>
+                                    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                                        <path d="M0,0 L0,6 L9,3 z" fill="var(--border)"/>
+                                    </marker>
+                                </defs>
+                                <!-- Nodes -->
+                                <g>
+                                    <!-- Node 1 -->
+                                    <rect x="20" y="50" width="160" height="100" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="2"/>
+                                    <text x="100" y="75" text-anchor="middle" font-family="Space Grotesk" font-size="14" font-weight="600" fill="var(--fg)">1. Varredura X</text>
+                                    <text x="100" y="95" text-anchor="middle" font-size="11" fill="var(--muted)">Cron 15min</text>
+                                    <text x="100" y="110" text-anchor="middle" font-size="11" fill="var(--muted)">Webhook</text>
+                                    <text x="100" y="125" text-anchor="middle" font-size="11" fill="var(--muted)">25 queries</text>
+                                    <!-- Arrow -->
+                                    <line x1="180" y1="100" x2="200" y2="100" stroke="var(--border)" stroke-width="2" marker-end="url(#arrow)"/>
+                                    <!-- Node 2 -->
+                                    <rect x="200" y="50" width="160" height="100" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="2"/>
+                                    <text x="280" y="75" text-anchor="middle" font-family="Space Grotesk" font-size="14" font-weight="600" fill="var(--fg)">2. Detectar</text>
+                                    <text x="280" y="95" text-anchor="middle" font-size="11" fill="var(--muted)">Intenção</text>
+                                    <text x="280" y="110" text-anchor="middle" font-size="11" fill="var(--muted)">10 regex patterns</text>
+                                    <text x="280" y="125" text-anchor="middle" font-size="11" fill="var(--muted)">confidence 92%</text>
+                                    <!-- Arrow -->
+                                    <line x1="360" y1="100" x2="380" y2="100" stroke="var(--border)" stroke-width="2" marker-end="url(#arrow)"/>
+                                    <!-- Decision Diamond -->
+                                    <g transform="translate(470, 100)">
+                                        <polygon points="0,-40 80,0 0,40 -80,0" fill="var(--card)" stroke="var(--border)" stroke-width="2"/>
+                                        <text x="0" y="-10" text-anchor="middle" font-size="10" fill="var(--fg)" font-weight="600">Match</text>
+                                        <text x="0" y="5" text-anchor="middle" font-size="10" fill="var(--muted)">Catálogo?</text>
+                                    </g>
+                                    <!-- Arrow YES -->
+                                    <line x1="390" y1="60" x2="430" y2="60" stroke="var(--success)" stroke-width="2" marker-end="url(#arrow)"/>
+                                    <text x="410" y="55" text-anchor="middle" font-size="9" fill="var(--success)">SIM</text>
+                                    <!-- Arrow NO -->
+                                    <line x1="470" y1="140" x2="470" y2="160" stroke="var(--warning)" stroke-width="2" marker-end="url(#arrow)"/>
+                                    <text x="485" y="150" text-anchor="start" font-size="9" fill="var(--warning)">NÃO</text>
+                                    <!-- Node 3 YES -->
+                                    <rect x="510" y="20" width="160" height="80" rx="12" fill="var(--success-50)" stroke="var(--success)" stroke-width="2"/>
+                                    <text x="590" y="50" text-anchor="middle" font-family="Space Grotesk" font-size="13" font-weight="600" fill="var(--success-700)">3. Catálogo</text>
+                                    <text x="590" y="70" text-anchor="middle" font-size="10" fill="var(--success-600)">Verificado (meli.la)</text>
+                                    <text x="590" y="85" text-anchor="middle" font-size="10" fill="var(--success-600)">5 produtos</text>
+                                    <!-- Arrow -->
+                                    <line x1="670" y1="60" x2="690" y2="60" stroke="var(--border)" stroke-width="2" marker-end="url(#arrow)"/>
+                                    <!-- Node 4 NO -->
+                                    <rect x="510" y="130" width="160" height="80" rx="12" fill="var(--warning-50)" stroke="var(--warning)" stroke-width="2"/>
+                                    <text x="590" y="150" text-anchor="middle" font-family="Space Grotesk" font-size="13" font-weight="600" fill="var(--warning-700)">4. Busca</text>
+                                    <text x="590" y="170" text-anchor="middle" font-size="10" fill="var(--warning-600)">Dinâmica ML API</text>
+                                    <text x="590" y="185" text-anchor="middle" font-size="10" fill="var(--warning-600)">Scoring + afiliado</text>
+                                    <!-- Arrow from 4 -->
+                                    <line x1="670" y1="170" x2="690" y2="170" stroke="var(--border)" stroke-width="2" marker-end="url(#arrow)"/>
+                                    <!-- Merge point -->
+                                    <line x1="690" y1="60" x2="690" y2="170" stroke="var(--border)" stroke-width="1" stroke-dasharray="4,4"/>
+                                    <!-- Node 5 -->
+                                    <rect x="710" y="50" width="180" height="100" rx="12" fill="var(--pink-50)" stroke="var(--pink-500)" stroke-width="2"/>
+                                    <text x="800" y="75" text-anchor="middle" font-family="Space Grotesk" font-size="14" font-weight="600" fill="var(--pink-700)">5. Responder</text>
+                                    <text x="800" y="95" text-anchor="middle" font-size="11" fill="var(--pink-600)"><280 chars</text>
+                                    <text x="800" y="110" text-anchor="middle" font-size="11" fill="var(--pink-600)">OAuth 2.0 / Web Intent</text>
+                                    <text x="800" y="125" text-anchor="middle" font-size="11" fill="var(--pink-600)">Persist: Conversation + Offer</text>
+                                    <!-- Arrow to Dashboard -->
+                                    <line x1="890" y1="100" x2="920" y2="100" stroke="var(--border)" stroke-width="2" marker-end="url(#arrow)"/>
+                                    <!-- Dashboard -->
+                                    <rect x="920" y="50" width="140" height="100" rx="12" fill="var(--card)" stroke="var(--primary-500)" stroke-width="2" stroke-dasharray="4,4"/>
+                                    <text x="990" y="75" text-anchor="middle" font-family="Space Grotesk" font-size="13" font-weight="600" fill="var(--primary-700)">Dashboard</text>
+                                    <text x="990" y="95" text-anchor="middle" font-size="10" fill="var(--primary-600)">Conversation</text>
+                                    <text x="990" y="110" text-anchor="middle" font-size="10" fill="var(--primary-600)">Offer tracking</text>
+                                    <text x="990" y="125" text-anchor="middle" font-size="10" fill="var(--primary-600)">Analytics</text>
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Logs Section -->
+                <section id="logs" class="page-section hidden">
+                    <div class="mb-6 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Logs do Sistema</h3>
+                            <p class="text-sm text-slate-500 mt-1">Logs em tempo real dos agentes e da API</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <select id="log-filter" class="btn-secondary px-3 py-2 rounded-lg text-sm">
+                                <option value="all">Todos</option>
+                                <option value="buyer">Buyer Intent</option>
+                                <option value="matcher">Product Matcher</option>
+                                <option value="api">FastAPI</option>
+                                <option value="n8n">N8N Workflows</option>
+                            </select>
+                            <button id="log-clear" class="btn-secondary px-3 py-2 rounded-lg text-sm">Limpar</button>
+                            <button id="log-pause" class="btn-secondary px-3 py-2 rounded-lg text-sm" data-paused="false">Pausar</button>
+                        </div>
+                    </div>
+
+                    <div class="stat-card rounded-xl overflow-hidden">
+                        <div id="log-container" class="p-4 max-h-[500px] overflow-y-auto scrollbar-thin font-mono text-sm bg-slate-950 text-slate-100">
+                            <!-- Logs populated by JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <section id="recommendation-history" class="page-section hidden">
+                    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+                        <div><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Histórico de recomendações</h3><p class="text-sm text-slate-500 mt-1">Arquivo permanente de publicações e oportunidades dispensadas. Produtos publicados não voltam à fila de oferta.</p></div>
+                        <select id="history-status" class="btn-secondary px-3 py-2 rounded-lg text-sm"><option value="all">Tudo</option><option value="published">Publicadas</option><option value="archived">Arquivadas</option></select>
+                    </div>
+                    <div class="table-container"><table><thead><tr><th>Status</th><th>Produto</th><th>Pessoa</th><th>Tweet original</th><th>Link afiliado</th><th>Data</th></tr></thead><tbody id="history-tbody"></tbody></table></div>
+                    <div id="history-empty" class="empty-state hidden"><p>Nenhum item arquivado ou publicado neste filtro.</p></div>
+                </section>
+
+                <section id="legacy-dashboard" class="page-section hidden">
+                    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+                        <div><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Dashboard operacional</h3><p class="text-sm text-slate-500 mt-1">Painel anterior incorporado ao dashboard de agentes.</p></div>
+                        <a href="/dashboard" target="_blank" rel="noopener noreferrer" class="btn-secondary px-3 py-2 rounded-lg text-sm">Abrir em nova aba</a>
+                    </div>
+                    <iframe class="legacy-dashboard-frame" src="/dashboard" title="Dashboard operacional" loading="lazy"></iframe>
+                </section>
+
+                <section id="configuration" class="page-section hidden">
+                    <div class="mb-6"><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Configuração do sistema</h3><p class="text-sm text-slate-500 mt-1">Agenda, descoberta e gestão da cadeia de comando. O painel operacional antigo fica acessível daqui.</p></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <article class="stat-card rounded-xl p-5"><h4 class="font-display font-semibold mb-3">Agendamento</h4><p class="text-sm text-slate-500 mb-4">O sargento de catálogo revisa ofertas ativas periodicamente. A busca de intenções só executa quando o token do X está configurado. Nenhum agente publica respostas.</p><label for="scan-interval" class="text-sm font-medium">Intervalo de revisão (minutos)</label><input id="scan-interval" type="number" min="5" max="1440" value="15" class="btn-secondary block w-full mt-2 px-3 py-2 rounded-lg"><button id="save-scan-interval" class="btn-primary mt-3 px-4 py-2 rounded-lg text-sm">Salvar agenda</button><p id="interval-saved" class="text-xs text-slate-500 mt-2"></p></article>
+                        <article class="stat-card rounded-xl p-5"><h4 class="font-display font-semibold mb-3">Dashboard operacional anterior</h4><p class="text-sm text-slate-500 mb-4">A tela operacional também está disponível como item no menu lateral deste painel.</p><button type="button" class="btn-primary px-4 py-2 rounded-lg text-sm" onclick="switchSection('legacy-dashboard')">Abrir nesta tela</button></article>
+                    </div>
+                    <article class="stat-card rounded-xl p-5 mt-6"><h4 class="font-display font-semibold mb-2">Acessos do sistema</h4><p class="text-sm text-slate-500 mb-4">Atalhos para ferramentas locais. A disponibilidade depende dos respectivos serviços estarem ativos.</p><div class="flex flex-wrap gap-3 text-sm"><a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Grafana</a><a href="http://localhost:5678" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">n8n</a><a href="http://localhost:9090" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Prometheus</a><a href="/docs" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Documentação da API</a><button type="button" class="btn-secondary rounded-lg px-3 py-2" onclick="switchSection('logs')">Logs do dashboard</button><a href="http://localhost:8000/metrics" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Métricas da API</a></div></article>
+                    <article class="stat-card rounded-xl p-5 mt-6"><h4 class="font-display font-semibold mb-2">Reinicialização completa</h4><p class="text-sm text-slate-500 mb-3">Não há um indicador confiável que determine quando o sistema precisa ser reiniciado. Para reiniciar manualmente, execute <code class="rounded bg-slate-100 dark:bg-slate-800 px-1">./start_system.sh restart</code> no host. Esta página não reinicia containers.</p><p class="text-xs text-slate-500">A API não possui permissão para controlar o Docker do host.</p></article>
+                    <div class="stat-card rounded-xl p-5 mt-6"><div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h4 class="font-display font-semibold">Comandante e sargentos</h4><p class="text-xs text-slate-500 mt-1">Crie soldados sob um sargento para representar as funções delegadas. A descoberta e o matching reais são conduzidos pelos serviços configurados.</p></div></div><div id="agent-management-list" class="space-y-3"></div></div>
+                </section>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/50 z-40 lg:hidden hidden"></div>
+
+    <script>
+        // ==================== STATE & CONFIG ====================
+        const state = {
+            activeSection: 'overview',
+            theme: 'system',
+            logsPaused: false,
+            scanProgress: 0,
+            nextScanTime: null,
+            data: {
+                stats: {},
+                buyerTweets: [],
+                catalogProducts: [],
+                dynamicMatches: [],
+                logs: []
+            }
+        };
+
+        const API_BASE = window.location.port === '8000' ? window.location.origin : 'http://localhost:8000';
+        let lastScanAt = null;
+        let refreshTimer = null;
+
+        // ==================== INIT ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            initNavigation();
+            initMobileSidebar();
+            initButtons();
+            loadInitialData();
+            loadAgents();
+            loadAgentSettings();
+            startAutoRefresh();
+            startScanCountdown();
+            renderAll();
+        });
+
+        // ==================== THEME ====================
+        function initTheme() {
+            const saved = localStorage.getItem('theme') || 'system';
+            state.theme = saved;
+            applyTheme(saved);
+            updateThemeIcons(saved);
+        }
+
+        function applyTheme(theme) {
+            const root = document.documentElement;
+            if (theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                root.setAttribute('data-theme', 'dark');
+            } else {
+                root.removeAttribute('data-theme');
+            }
+        }
+
+        function updateThemeIcons(theme) {
+            const sun = document.getElementById('icon-sun');
+            const moon = document.getElementById('icon-moon');
+            const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            sun.classList.toggle('hidden', !isDark);
+            moon.classList.toggle('hidden', isDark);
+        }
+
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            const themes = ['light', 'dark', 'system'];
+            const current = themes.indexOf(state.theme);
+            const next = themes[(current + 1) % themes.length];
+            state.theme = next;
+            localStorage.setItem('theme', next);
+            applyTheme(next);
+            updateThemeIcons(next);
+        });
+
+        // ==================== NAVIGATION ====================
+        function initNavigation() {
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const section = link.getAttribute('href').slice(1);
+                    switchSection(section);
+                    closeMobileSidebar();
+                });
+            });
+            window.addEventListener('hashchange', () => {
+                const section = window.location.hash.slice(1);
+                switchSection(document.getElementById(section)?.classList.contains('page-section') ? section : 'overview', false);
+            });
+            const initialSection = window.location.hash.slice(1);
+            switchSection(document.getElementById(initialSection)?.classList.contains('page-section') ? initialSection : 'overview', false);
+        }
+
+        function switchSection(sectionId, updateHash = true) {
+            if (!document.getElementById(sectionId)?.classList.contains('page-section')) sectionId = 'overview';
+            state.activeSection = sectionId;
+            if (updateHash && window.location.hash !== `#${sectionId}`) window.location.hash = sectionId;
+
+            // Update nav links
+            document.querySelectorAll('.nav-link').forEach(link => {
+                const href = link.getAttribute('href').slice(1);
+                link.classList.toggle('active', href === sectionId);
+                link.classList.toggle('bg-slate-100', href === sectionId);
+                link.classList.toggle('dark:bg-slate-800', href === sectionId);
+                link.classList.toggle('text-primary-600', href === sectionId);
+                link.classList.toggle('dark:text-primary-400', href === sectionId);
+            });
+
+            // Show/hide sections
+            document.querySelectorAll('.page-section').forEach(section => {
+                section.classList.toggle('hidden', section.id !== sectionId);
+            });
+
+            // Update page title
+            const titles = {
+                'overview': 'Visão Geral',
+                'buyer-intent': 'Buyer Intent (X)',
+                'product-match': 'Product Matching (ML)',
+                'pipeline': 'Pipeline Completo',
+                'logs': 'Logs & Debug',
+                'configuration': 'Configuração do Sistema',
+                'recommendation-history': 'Histórico de Recomendações',
+                'legacy-dashboard': 'Dashboard Operacional'
+            };
+            document.getElementById('page-title').textContent = titles[sectionId] || 'Dashboard';
+
+            // Render section-specific data
+            renderSection(sectionId);
+        }
+
+        // ==================== MOBILE SIDEBAR ====================
+        function initMobileSidebar() {
+            const toggle = document.getElementById('sidebar-toggle');
+            const overlay = document.getElementById('sidebar-overlay');
+            const sidebar = document.querySelector('.sidebar');
+
+            toggle.addEventListener('click', () => {
+                const isOpen = sidebar.classList.toggle('mobile-open');
+                overlay.classList.toggle('hidden', !isOpen);
+                toggle.setAttribute('aria-expanded', String(isOpen));
+            });
+
+            overlay.addEventListener('click', closeMobileSidebar);
+            if (window.matchMedia('(min-width: 1024px)').matches) {
+                sidebar.classList.add('desktop-visible');
+            }
+            window.matchMedia('(min-width: 1024px)').addEventListener('change', (event) => {
+                sidebar.classList.toggle('desktop-visible', event.matches);
+                if (event.matches) closeMobileSidebar();
+            });
+        }
+
+        function closeMobileSidebar() {
+            const sidebar = document.querySelector('.sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            if (window.matchMedia('(min-width: 1024px)').matches) {
+                sidebar.classList.add('desktop-visible');
+                sidebar.classList.remove('mobile-open');
+            } else {
+                sidebar.classList.remove('mobile-open');
+            }
+            overlay.classList.add('hidden');
+            document.getElementById('sidebar-toggle').setAttribute('aria-expanded', 'false');
+        }
+
+        // ==================== BUTTONS ====================
+        function initButtons() {
+            document.getElementById('btn-refresh').addEventListener('click', () => {
+                loadInitialData();
+                renderAll();
+                showToast('Dados atualizados');
+            });
+
+            document.getElementById('btn-run-scan').addEventListener('click', async () => {
+                await runManualScan();
+            });
+
+            document.getElementById('buyer-refresh').addEventListener('click', async () => {
+                await loadBuyerData(true);
+                renderSection('buyer-intent');
+            });
+
+            document.getElementById('catalog-refresh').addEventListener('click', async () => {
+                await loadMatcherData();
+                renderSection('product-match');
+            });
+
+            document.getElementById('history-status').addEventListener('change', (event) => loadHistory(event.target.value));
+            document.getElementById('btn-create-agent').addEventListener('click', createAgentPrompt);
+            document.getElementById('save-scan-interval').addEventListener('click', saveAgentSettings);
+
+            document.getElementById('buyer-filter').addEventListener('change', (event) => {
+                loadHistory(event.target.value === 'all' ? 'pending' : event.target.value);
+            });
+
+            document.getElementById('buyer-tbody').addEventListener('click', async (event) => {
+                const button = event.target.closest('[data-recommendation-action]');
+                if (!button) return;
+                const id = button.dataset.id;
+                if (button.dataset.recommendationAction === 'archive') await archiveRecommendation(id);
+                if (button.dataset.recommendationAction === 'publish') await publishRecommendation(id);
+            });
+
+            document.getElementById('matcher-filter').addEventListener('change', () => {
+                renderSection('product-match');
+            });
+
+            document.getElementById('log-filter').addEventListener('change', () => {
+                renderLogs();
+            });
+
+            document.getElementById('log-clear').addEventListener('click', () => {
+                state.data.logs = [];
+                renderLogs();
+            });
+
+            document.getElementById('log-pause').addEventListener('click', (e) => {
+                state.logsPaused = !state.logsPaused;
+                e.target.textContent = state.logsPaused ? 'Retomar' : 'Pausar';
+                e.target.dataset.paused = state.logsPaused;
+            });
+        }
+
+        // ==================== DATA LOADING ====================
+        async function apiRequest(path, options = {}) {
+            const response = await fetch(`${API_BASE}${path}`, {
+                ...options,
+                headers: {
+                    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+                    ...options.headers,
+                },
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.detail || data.message || `HTTP ${response.status}`);
+            return data;
+        }
+
+        async function loadInitialData() {
+            try {
+                await Promise.all([loadStats(), loadBuyerData(false), loadMatcherData(), loadHistory('pending')]);
+                state.apiAvailable = true;
+                setText('buyer-status-text', 'Conectado');
+            } catch (error) {
+                state.apiAvailable = false;
+                setText('buyer-status-text', 'API indisponível');
+                const notice = document.getElementById('recommendation-notice');
+                if (notice) notice.textContent = `Não foi possível carregar dados do servidor: ${error.message}. A interface não mostra nem publica dados demonstrativos.`;
+            }
+            renderAll();
+        }
+
+        async function loadStats() {
+            state.data.stats = await apiRequest('/v1/metrics/summary');
+        }
+
+        async function loadBuyerData(scan = false) {
+            if (scan) {
+                await apiRequest('/v1/social/x/scan-real', {
+                    method: 'POST', body: JSON.stringify({ max_tweets: 20, auto_reply: false }),
+                });
+                lastScanAt = new Date();
+            }
+            await loadHistory('pending');
+        }
+
+        async function loadMatcherData() {
+            const data = await apiRequest('/v1/offers/active');
+            state.data.catalogProducts = data.offers || [];
+        }
+
+        async function loadHistory(status = 'pending') {
+            try {
+                const data = await apiRequest(`/v1/agents/recommendations?status=${encodeURIComponent(status)}`);
+                const loaded = data.recommendations || [];
+                if (status === 'pending') {
+                    state.data.recommendations = loaded;
+                    state.data.buyerTweets = loaded;
+                } else {
+                    const pending = (state.data.recommendations || []).filter(item => item.status === 'pending');
+                    state.data.recommendations = status === 'all'
+                        ? [...pending, ...loaded]
+                        : [...pending, ...loaded.filter(item => item.status !== 'pending')];
+                }
+                renderRecommendationHistory();
+                renderBuyerTable();
+                renderOverview();
+            } catch (error) {
+                state.data.recommendations = state.data.recommendations || [];
+                const notice = document.getElementById('recommendation-notice');
+                if (notice) notice.textContent = `Não foi possível carregar recomendações: ${error.message}`;
+            }
+        }
+
+        async function loadAgents() {
+            try {
+                const { agents } = await apiRequest('/v1/agents');
+                state.data.agents = agents || [];
+                renderAgentHierarchy();
+            } catch (error) {
+                const target = document.getElementById('agent-management-list');
+                if (target) target.textContent = `API indisponível: ${error.message}`;
+            }
+        }
+
+        async function loadAgentSettings() {
+            try {
+                const settings = await apiRequest('/v1/agents/settings');
+                document.getElementById('scan-interval').value = settings.scan_interval_minutes;
+                document.getElementById('interval-saved').textContent = settings.x_token_configured
+                    ? 'X conectado; descoberta agendada. Publicação manual.'
+                    : 'X sem token; descoberta automática pausada. Publicação manual.';
+            } catch (error) {
+                document.getElementById('interval-saved').textContent = `API indisponível: ${error.message}`;
+            }
+        }
+
+        async function saveAgentSettings() {
+            const minutes = Number(document.getElementById('scan-interval').value);
+            try {
+                await apiRequest('/v1/agents/settings', {
+                    method: 'PUT', body: JSON.stringify({ scan_interval_minutes: minutes }),
+                });
+                document.getElementById('interval-saved').textContent = 'Agenda salva; o serviço agendado já foi atualizado.';
+            } catch (error) {
+                document.getElementById('interval-saved').textContent = error.message;
+            }
+        }
+
+        async function createAgentPrompt() {
+            const role = prompt('Papel do novo agente: sargento ou soldado');
+            if (!role) return;
+            const normalizedRole = role.trim().toLowerCase();
+            if (!['sargento', 'sergeant', 'soldado', 'soldier'].includes(normalizedRole)) {
+                showToast('Use sargento ou soldado.');
+                return;
+            }
+            const sergeants = (state.data.agents || []).filter(agent => agent.role === 'sergeant' && agent.status === 'active');
+            let parent_agent_id = null;
+            if (['soldado', 'soldier'].includes(normalizedRole)) {
+                if (!sergeants.length) { showToast('Crie um sargento antes do soldado.'); return; }
+                const choices = sergeants.map((agent, index) => `${index + 1}: ${agent.name}`).join('\n');
+                const selected = Number(prompt(`Escolha o sargento responsável:\n${choices}`));
+                if (!selected || !sergeants[selected - 1]) return;
+                parent_agent_id = sergeants[selected - 1].agent_id;
+            }
+            const name = prompt('Nome do agente');
+            if (!name) return;
+            const specialty = prompt('Especialidade (buyer_intent, product_catalog, product_matching ou outra)') || 'general';
+            const instructions = prompt('Instruções do papel') || '';
+            try {
+                await apiRequest('/v1/agents', { method: 'POST', body: JSON.stringify({
+                    name, role: ['sargento', 'sergeant'].includes(normalizedRole) ? 'sergeant' : 'soldier',
+                    specialty, instructions, parent_agent_id,
+                }) });
+                await loadAgents();
+                showToast('Agente criado na cadeia de comando.');
+            } catch (error) { showToast(error.message); }
+        }
+
+        function renderAgentHierarchy() {
+            const agents = state.data.agents || [];
+            const root = agents.find(agent => agent.role === 'commander');
+            const container = document.getElementById('agent-hierarchy');
+            if (!container) return;
+            const roleNames = { commander: 'Comandante', sergeant: 'Sargento', soldier: 'Soldado' };
+            container.innerHTML = agents.map(agent => {
+                const subordinates = agents.filter(child => child.parent_agent_id === agent.agent_id);
+                return `<article class="agent-card rounded-xl p-4"><div class="flex items-center justify-between gap-2"><h4 class="font-semibold">${escapeHtml(agent.name)}</h4><span class="badge badge-catalog">${roleNames[agent.role] || escapeHtml(agent.role)}</span></div><p class="text-sm text-slate-500 mt-2">${escapeHtml(agent.specialty)} · ${escapeHtml(agent.status)}</p><p class="text-xs text-slate-500 mt-2">${escapeHtml(agent.instructions || '')}</p>${subordinates.length ? `<p class="text-xs mt-3">Equipe: ${subordinates.map(child => escapeHtml(child.name)).join(', ')}</p>` : ''}</article>`;
+            }).join('') || '<p class="text-sm text-slate-500">Nenhum agente configurado.</p>';
+            const management = document.getElementById('agent-management-list');
+            if (management) {
+                management.innerHTML = agents.map(agent => `<div class="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3"><div><strong>${escapeHtml(agent.name)}</strong><span class="ml-2 badge badge-catalog">${roleNames[agent.role] || escapeHtml(agent.role)}</span><p class="text-xs text-slate-500">${escapeHtml(agent.specialty)} · responsável: ${escapeHtml(agents.find(parent => parent.agent_id === agent.parent_agent_id)?.name || '—')}</p></div><select class="btn-secondary px-2 py-1 rounded text-xs" onchange="updateAgentStatus('${agent.agent_id}', this.value)"><option value="active" ${agent.status === 'active' ? 'selected' : ''}>Ativo</option><option value="paused" ${agent.status === 'paused' ? 'selected' : ''}>Pausado</option></select></div>`).join('');
+            }
+        }
+
+        async function updateAgentStatus(agentId, status) {
+            try { await apiRequest(`/v1/agents/${encodeURIComponent(agentId)}`, { method: 'PATCH', body: JSON.stringify({ status }) }); await loadAgents(); }
+            catch (error) { showToast(error.message); }
+        }
+
+        function renderRecommendationHistory() {
+            const tbody = document.getElementById('history-tbody');
+            const empty = document.getElementById('history-empty');
+            if (!tbody || !empty) return;
+            const selectedStatus = document.getElementById('history-status')?.value || 'all';
+            const records = (state.data.recommendations || []).filter(item => item.status !== 'pending'
+                && (selectedStatus === 'all' || item.status === selectedStatus));
+            empty.classList.toggle('hidden', records.length > 0);
+            tbody.innerHTML = records.map(item => `<tr><td><span class="badge ${item.status === 'published' ? 'badge-responded' : 'badge-pending'}">${item.status === 'published' ? 'Publicada' : 'Arquivada'}</span></td><td>${escapeHtml(item.product || '')}</td><td>@${escapeHtml(item.author || '')}</td><td>${escapeHtml(item.inbound || '')}</td><td><a href="${escapeHtml(item.affiliate_link || '#')}" target="_blank" rel="noopener noreferrer">Abrir produto</a></td><td>${formatRelativeTime(item.created_at)}</td></tr>`).join('');
+        }
+
+        async function archiveRecommendation(id) {
+            try { await apiRequest(`/v1/agents/recommendations/${id}/archive`, { method: 'POST' }); await loadBuyerData(false); showToast('Oportunidade arquivada no histórico.'); }
+            catch (error) { showToast(error.message); }
+        }
+
+        async function publishRecommendation(id) {
+            const card = (state.data.recommendations || []).find(item => String(item.id) === String(id));
+            if (!card || card.is_mock) { showToast('Somente oportunidades reais podem ser publicadas.'); return; }
+            if (!confirm(`Publicar esta resposta no X?\n\nProduto: ${card.product}\n\nConfirme que este produto ainda não foi recomendado.`)) return;
+            try {
+                const result = await apiRequest(`/v1/agents/recommendations/${id}/publish`, {
+                    method: 'POST', body: JSON.stringify({ reply_text: card.reply_text, confirm_new_recommendation: true }),
+                });
+                if (result.status === 'published') showToast('Resposta publicada no X.');
+                else if (result.intent_url) window.open(result.intent_url, '_blank', 'noopener,noreferrer');
+                await loadBuyerData(false);
+            } catch (error) { showToast(error.message); }
+        }
+
+        // ==================== MOCK DATA (for demo) ====================
+        function generateMockData() {
+            return;
+            // Demonstration fixtures retained for local development; never enabled in the real dashboard.
+            state.data.stats = {
+                active_offers: 12,
+                active_leads: 8,
+                total_pix_confirmed: 24,
+                total_revenue: 3847.50
+            };
+
+            // Buyer tweets mock
+            state.data.buyerTweets = [
+                {
+                    tweet_id: '1857293847562938475',
+                    author: 'camila_tech',
+                    author_name: 'Camila Tech',
+                    text: 'Alguém sabe onde comprar tênis Fila para corrida bom e barato? Preciso para começar a treinar',
+                    created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+                    public_metrics: { like_count: 12, retweet_count: 2, reply_count: 3 },
+                    query_used: 'onde comprar tenis fila corrida',
+                    intent: { product_name: 'tenis fila corrida', intent_confidence: 0.92 },
+                    match: { title: 'Tênis Fila Academia Corrida Caminhada Macio', price: 189.90, tracking_code: 'ml_x_alaizaguirre_tenis_fila', from_catalog: true },
+                    reply_text: 'Opa @camila_tech! Dá uma olhada nessa opção de Tênis Fila Academia Corrida no Mercado Livre com entrega rápida: https://meli.la/1wQhKSq 🚀',
+                    x_result: { status: 'published', mode: 'web_intent_ready' },
+                    responded: true
+                },
+                {
+                    tweet_id: '1857293847562938476',
+                    author: 'rodrigo_games',
+                    author_name: 'Rodrigo Games',
+                    text: 'Onde comprar cadeira gamer ergonômica com bom preço? Home office tá precisando',
+                    created_at: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+                    public_metrics: { like_count: 8, retweet_count: 1, reply_count: 2 },
+                    query_used: 'onde comprar cadeira gamer ergonômica',
+                    intent: { product_name: 'cadeira gamer ergonômica', intent_confidence: 0.95 },
+                    match: { title: 'Cadeira De Escritório Gamer Python Fly Ergonômica', price: 489.90, tracking_code: 'ml_x_alaizaguirre_cadeira_gamer_python', from_catalog: true },
+                    reply_text: 'Fala @rodrigo_games! Vi que você procura Cadeira Python Fly. No Mercado Livre tá com ótimas avaliações: https://meli.la/16T2Hfr Dá uma conferida!',
+                    x_result: { status: 'ready_for_dispatch', mode: 'web_intent_ready' },
+                    responded: true
+                },
+                {
+                    tweet_id: '1857293847562938477',
+                    author: 'ana_chef',
+                    author_name: 'Ana Chef',
+                    text: 'Quero comprar um ventilador de mesa potente para a cozinha, alguém indica?',
+                    created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+                    public_metrics: { like_count: 5, retweet_count: 0, reply_count: 1 },
+                    query_used: 'onde comprar ventilador mesa potente',
+                    intent: { product_name: 'ventilador mesa potente', intent_confidence: 0.89 },
+                    match: { title: 'Ventilador Mesa Ventisol Turbo 30cm 6 Pás', price: 119.90, tracking_code: 'ml_x_alaizaguirre_ventilador_ventisol', from_catalog: true },
+                    reply_text: 'Opa @ana_chef! Encontrei essa recomendação de Ventilador Ventisol Turbo no Mercado Livre com ótimo custo-benefício: https://meli.la/2bxsVLR Vale a pena dar uma olhada! ✨',
+                    x_result: { status: 'published', mode: 'live_x_api_oauth2', published_tweet_id: '1857294001234567890' },
+                    responded: true
+                },
+                {
+                    tweet_id: '1857293847562938478',
+                    author: 'lucas_dev',
+                    author_name: 'Lucas Dev',
+                    text: 'Preciso comprar um smartphone Samsung Galaxy com boa câmera, qual modelo vale a pena hoje?',
+                    created_at: new Date(Date.now() - 1000 * 60 * 200).toISOString(),
+                    public_metrics: { like_count: 15, retweet_count: 3, reply_count: 5 },
+                    query_used: 'qual smartphone samsung galaxy comprar',
+                    intent: { product_name: 'smartphone samsung galaxy', intent_confidence: 0.91 },
+                    match: { title: 'Samsung Galaxy Z Flip 5G 256GB 12GB RAM Galaxy AI', price: 3899.00, tracking_code: 'ml_x_alaizaguirre_samsung_galaxy_flip', from_catalog: true },
+                    reply_text: '@lucas_dev Dá uma olhada nessa seleção de Samsung Galaxy Z Flip no Mercado Livre com frete rápido: https://meli.la/19ES8Jr Espero que ajude!',
+                    x_result: { status: 'ready_for_dispatch', mode: 'web_intent_ready' },
+                    responded: true
+                },
+                {
+                    tweet_id: '1857293847562938479',
+                    author: 'maria_fit',
+                    author_name: 'Maria Fit',
+                    text: 'Onde acho creatina monohidratada pura 300g com bom preço?',
+                    created_at: new Date(Date.now() - 1000 * 60 * 300).toISOString(),
+                    public_metrics: { like_count: 3, retweet_count: 0, reply_count: 0 },
+                    query_used: 'onde comprar creatina monohidratada',
+                    intent: { product_name: 'creatina monohidratada 300g', intent_confidence: 0.93 },
+                    match: { title: 'Creatina Monohidratada Dark Lab 300g', price: 89.90, tracking_code: 'ml_x_SEU_MATT_WORD_creatina_darklab', from_catalog: false, is_dynamic: true },
+                    reply_text: '@maria_fit Encontrei Creatina Dark Lab 300g no Mercado Livre: https://lista.mercadolivre.com.br/creatina-monohidratada-300g?matt_tool=SEU_MATT_TOOL&matt_word=SEU_MATT_WORD',
+                    x_result: { status: 'ready_for_dispatch', mode: 'web_intent_ready' },
+                    responded: false
+                }
+            ];
+
+            // Dynamic matches mock
+            state.data.dynamicMatches = [
+                {
+                    searched: 'creatina monohidratada 300g',
+                    product: {
+                        title: 'Creatina Monohidratada Dark Lab 300g Pura',
+                        price: 89.90,
+                        original_price: 119.90,
+                        discount_pct: 25,
+                        commission: 10.79,
+                        seller_reputation: 'green',
+                        affiliate_link: 'https://lista.mercadolivre.com.br/creatina-monohidratada-300g?matt_tool=SEU_MATT_TOOL&matt_word=SEU_MATT_WORD'
+                    }
+                },
+                {
+                    searched: 'air fryer 4 litros digital',
+                    product: {
+                        title: 'Fritadeira Air Fryer Digital 4L Preta',
+                        price: 299.90,
+                        original_price: 399.90,
+                        discount_pct: 25,
+                        commission: 35.99,
+                        seller_reputation: 'green',
+                        affiliate_link: 'https://lista.mercadolivre.com.br/air-fryer-4l-digital?matt_tool=SEU_MATT_TOOL&matt_word=SEU_MATT_WORD'
+                    }
+                }
+            ];
+
+            // Initial logs
+            addLog('system', 'Sistema iniciado', 'info');
+            addLog('buyer', 'Agente Buyer Intent carregado - 25 queries ativas', 'info');
+            addLog('matcher', 'Catálogo verificado carregado - 5 produtos meli.la', 'success');
+            addLog('api', 'FastAPI respondendo em http://localhost:8000', 'info');
+            addLog('n8n', 'Workflow X Social Buyer Intent ativo (cron 15min)', 'info');
+        }
+
+        function getCatalogProducts() {
+            return [
+                { keywords: ['tenis', 'tênis', 'corrida', 'academia', 'fila', 'caminhada'], title: 'Tênis Fila Academia Corrida Caminhada Macio', link: 'https://meli.la/SEU_LINK_AQUI', price: 189.90, tracking_code: 'ml_x_SEU_MATT_WORD_tenis_fila', commission: 22.79 },
+                { keywords: ['ventilador', 'calor', 'ventisol', 'turbo'], title: 'Ventilador Mesa Ventisol Turbo 30cm 6 Pás', link: 'https://meli.la/SEU_LINK_AQUI', price: 119.90, tracking_code: 'ml_x_SEU_MATT_WORD_ventilador_ventisol', commission: 14.39 },
+                { keywords: ['celular', 'smartphone', 'samsung', 'galaxy', 'flip', 'z flip'], title: 'Samsung Galaxy Z Flip 5G 256GB 12GB RAM Galaxy AI', link: 'https://meli.la/SEU_LINK_AQUI', price: 3899.00, tracking_code: 'ml_x_SEU_MATT_WORD_samsung_galaxy_flip', commission: 467.88 },
+                { keywords: ['cadeira', 'cadeira gamer', 'ergonomica', 'ergonômica', 'python fly'], title: 'Cadeira De Escritório Gamer Python Fly Ergonômica', link: 'https://meli.la/SEU_LINK_AQUI', price: 489.90, tracking_code: 'ml_x_SEU_MATT_WORD_cadeira_gamer_python', commission: 58.79 },
+                { keywords: ['garrafa termica', 'garrafa térmica', 'café', 'nordica', 'nórdica'], title: 'Garrafa Térmica Nórdica Café 1L Cabo Madeira Luxo', link: 'https://meli.la/SEU_LINK_AQUI', price: 89.90, tracking_code: 'ml_x_SEU_MATT_WORD_garrafa_termica_nordica', commission: 10.79 }
+            ];
+        }
+
+        // ==================== RENDERING ====================
+        function renderAll() {
+            renderOverview();
+            renderSection('buyer-intent');
+            renderSection('product-match');
+            renderSection('pipeline');
+            renderLogs();
+        }
+
+        function renderSection(sectionId) {
+            switch (sectionId) {
+                case 'overview': renderOverview(); break;
+                case 'buyer-intent': renderBuyerTable(); break;
+                case 'product-match': renderMatcher(); break;
+                case 'pipeline': break; // Static
+                case 'logs': renderLogs(); break;
+                case 'recommendation-history': loadHistory(document.getElementById('history-status').value); break;
+                case 'configuration': loadAgents(); loadAgentSettings(); break;
+                case 'legacy-dashboard': break;
+            }
+        }
+
+        function renderOverview() {
+            const s = state.data.stats;
+            const tweets = state.data.buyerTweets;
+            const catalogMatches = 0;
+            const dynamicMatches = 0;
+            const totalMatches = tweets.length;
+            const pending = (state.data.recommendations || []).filter(item => item.status === 'pending');
+            const published = Number(s.recommendations_published || 0);
+            const averageCommission = state.data.catalogProducts.length
+                ? state.data.catalogProducts.reduce((sum, p) => sum + Number(p.commission || 0), 0) / state.data.catalogProducts.length
+                : 0;
+
+            setText('stat-tweets-scanned', Number(s.total_scanned || 0));
+            setText('stat-tweets-time', lastScanAt ? formatRelativeTime(lastScanAt.toISOString()) : 'aguardando busca');
+            setText('stat-intents-found', tweets.length);
+            setText('stat-intents-matched', `${totalMatches} oportunidades`);
+            setText('stat-products-found', state.data.catalogProducts.length);
+            setText('badge-catalog-count', `${state.data.catalogProducts.length} ofertas ativas`);
+            setText('badge-dynamic-count', 'revisão no ML agendada');
+            setText('stat-replies-sent', published);
+            setText('badge-replied', `${published} publicadas`);
+            setText('badge-web-intent', `${pending.length} aguardando clique`);
+            setText('stat-recommendations-pending', pending.length);
+            setText('stat-commission', `R$ ${averageCommission.toFixed(2)}`);
+
+            // Agent status cards
+            const buyerMatchRate = tweets.length > 0 ? Math.round((totalMatches / tweets.length) * 100) : 0;
+            setText('buyer-last-scan', lastScanAt ? formatTime(lastScanAt) : '—');
+            setText('buyer-processed', Number(s.total_scanned || 0));
+            setText('buyer-valid-intents', tweets.length);
+            setText('buyer-match-rate', `${buyerMatchRate}%`);
+            setText('buyer-query-count', `${tweets.length} oportunidades`);
+            setPercent('buyer-query-progress', tweets.length ? 100 : 0);
+
+            setText('matcher-catalog-count', `${state.data.catalogProducts.length} produtos`);
+            setText('matcher-dynamic-searches', state.data.dynamicMatches.length);
+            setText('matcher-catalog-matches', catalogMatches);
+            setText('matcher-dynamic-matches', dynamicMatches);
+            setText('matcher-avg-commission', `R$ ${averageCommission.toFixed(2)}`);
+            setPercent('matcher-commission-progress', Math.min(100, (averageCommission / 100) * 100));
+        }
+
+        function renderBuyerTable() {
+            const tbody = document.getElementById('buyer-tbody');
+            const empty = document.getElementById('buyer-empty');
+            const filter = document.getElementById('buyer-filter').value;
+
+            let tweets = state.data.buyerTweets;
+            if (filter === 'published' || filter === 'archived') {
+                tweets = (state.data.recommendations || []).filter(item => item.status === filter);
+            } else {
+                tweets = tweets.filter(item => item.status === 'pending');
+            }
+
+            if (tweets.length === 0) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+            const statusLabels = { pending: 'Pendente · comandante', published: 'Já recomendado', archived: 'Arquivado' };
+            tbody.innerHTML = tweets.map((tweet, i) => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                    <td class="font-mono text-slate-500">${i + 1}</td>
+                    <td><div class="font-medium text-slate-900 dark:text-slate-100">@${escapeHtml(tweet.author || 'usuário')}</div></td>
+                    <td class="max-w-md"><div class="text-sm text-slate-700 dark:text-slate-300">${escapeHtml(tweet.inbound || '')}</div><div class="text-xs text-slate-400 mt-1">${formatRelativeTime(tweet.created_at)}</div></td>
+                    <td><span class="font-medium text-slate-900 dark:text-slate-100">${escapeHtml(tweet.product || 'Produto')}</span></td>
+                    <td><a href="${escapeHtml(tweet.affiliate_link || '#')}" target="_blank" rel="noopener noreferrer" class="text-primary-600 underline">${escapeHtml(tweet.tracking_code || 'Link afiliado')}</a></td>
+                    <td><span class="badge ${tweet.status === 'pending' ? 'badge-dynamic' : tweet.status === 'published' ? 'badge-responded' : 'badge-pending'}">${statusLabels[tweet.status] || 'Pendente'}</span></td>
+                    <td><div class="flex flex-wrap items-center gap-1">
+                        ${tweet.status === 'pending' && !tweet.is_mock ? `<button data-recommendation-action="publish" data-id="${tweet.id}" class="btn-primary px-2 py-1 rounded text-xs">Publicar</button>` : ''}
+                        ${tweet.status === 'pending' ? `<button data-recommendation-action="archive" data-id="${tweet.id}" class="btn-secondary px-2 py-1 rounded text-xs">Arquivar</button>` : ''}
+                        ${tweet.is_mock ? '<span class="badge badge-pending">Demonstração · não publicável</span>' : ''}
+                    </div></td>
+                </tr>
+            `).join('');
+        }
+
+        function renderMatcher() {
+            // Catalog grid
+            const catalogGrid = document.getElementById('catalog-grid');
+            const products = state.data.catalogProducts || [];
+            setText('catalog-heading-count', `Ofertas afiliadas ML · ${products.length} ativas`);
+            catalogGrid.innerHTML = products.length ? products.map(p => `
+                <article class="agent-card rounded-xl p-4">
+                    <div class="flex items-start justify-between gap-3 mb-3"><h5 class="font-medium text-slate-900 dark:text-slate-100">${escapeHtml(p.title)}</h5><span class="badge ${p.recommended ? 'badge-pending' : 'badge-catalog'}">${p.recommended ? `Recomendado · ${p.recommendation_count}` : 'Elegível'}</span></div>
+                    <div class="flex flex-wrap items-center gap-4 mb-3"><span class="font-display text-xl font-bold">${Number(p.price) > 0 ? `R$ ${Number(p.price).toFixed(2)}` : 'Preço não informado'}</span><span class="text-sm text-slate-500">Comissão: ${Number(p.commission) > 0 ? `R$ ${Number(p.commission).toFixed(2)}` : 'não informada'}</span></div>
+                    <div class="pt-3 border-t border-border flex items-center justify-between gap-2"><code class="text-xs text-slate-500 font-mono">${escapeHtml(p.tracking_code || '')}</code><a href="${escapeHtml(p.affiliate_link || '#')}" target="_blank" rel="noopener noreferrer" class="btn-primary px-3 py-1.5 rounded text-xs">Ver produto</a></div>
+                </article>
+            `).join('') : '<div class="empty-state col-span-full">Nenhuma oferta afiliada ativa cadastrada no banco.</div>';
+
+            // Dynamic table
+            const tbody = document.getElementById('dynamic-tbody');
+            const empty = document.getElementById('dynamic-empty');
+            document.getElementById('dynamic-matches-section').classList.add('hidden');
+
+            if (state.data.dynamicMatches.length === 0) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            empty.classList.add('hidden');
+
+            tbody.innerHTML = state.data.dynamicMatches.map((m, i) => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
+                    <td class="font-medium text-slate-900 dark:text-slate-100">${escapeHtml(m.searched)}</td>
+                    <td class="max-w-xs">
+                        <div class="font-medium text-slate-700 dark:text-slate-300 line-clamp-1">${escapeHtml(m.product.title)}</div>
+                    </td>
+                    <td class="font-display font-bold text-slate-900 dark:text-slate-100">R$ ${m.product.price.toFixed(2)}</td>
+                    <td><span class="badge badge-warning">${m.product.discount_pct}% OFF</span></td>
+                    <td class="text-success-600 dark:text-success-400 font-medium">R$ ${m.product.commission.toFixed(2)}</td>
+                    <td><span class="badge ${m.product.seller_reputation === 'green' ? 'badge-responded' : 'badge-dynamic'}">${m.product.seller_reputation}</span></td>
+                    <td>
+                        <a href="${m.product.affiliate_link}" target="_blank" class="btn-primary px-3 py-1.5 rounded text-xs">Link Afiliado</a>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderLogs() {
+            const container = document.getElementById('log-container');
+            const filter = document.getElementById('log-filter').value;
+
+            let logs = state.data.logs;
+            if (filter !== 'all') {
+                logs = logs.filter(l => l.source === filter);
+            }
+
+            if (logs.length === 0) {
+                container.innerHTML = '<div class="text-slate-500 text-center py-8">Nenhum log</div>';
+                return;
+            }
+
+            container.innerHTML = logs.slice(-100).reverse().map(log => `
+                <div class="log-entry border-b border-slate-800 last:border-0 py-1 px-2 flex items-start gap-3">
+                    <span class="log-meta font-mono whitespace-nowrap">${log.time}</span>
+                    <span class="log-meta whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-slate-800 ${getSourceColor(log.source)}">${log.source.toUpperCase()}</span>
+                    <span class="flex-1 ${getLevelColor(log.level)}">${escapeHtml(log.message)}</span>
+                </div>
+            `).join('');
+
+            // Auto-scroll if not paused
+            if (!state.logsPaused) {
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+
+        function getSourceColor(source) {
+            const colors = {
+                buyer: 'bg-blue-900/30 text-blue-300',
+                matcher: 'bg-emerald-900/30 text-emerald-300',
+                api: 'bg-purple-900/30 text-purple-300',
+                n8n: 'bg-warning-900/30 text-warning-300',
+                system: 'bg-slate-700 text-slate-300'
+            };
+            return colors[source] || colors.system;
+        }
+
+        function getLevelColor(level) {
+            const colors = {
+                info: 'log-info',
+                success: 'log-success',
+                warning: 'log-warning',
+                error: 'log-error'
+            };
+            return colors[level] || colors.info;
+        }
+
+        // ==================== SCAN COUNTDOWN ====================
+        function startScanCountdown() {
+            // Next scan at next 15-min mark
+            const now = new Date();
+            const minutes = now.getMinutes();
+            const nextMark = Math.ceil(minutes / 15) * 15;
+            const nextScan = new Date(now);
+            nextScan.setMinutes(nextMark % 60, 0, 0);
+            if (nextMark >= 60) nextScan.setHours(nextScan.getHours() + 1);
+            state.nextScanTime = nextScan;
+
+            updateCountdown();
+            setInterval(updateCountdown, 1000);
+        }
+
+        function updateCountdown() {
+            const now = new Date();
+            const diff = state.nextScanTime - now;
+
+            if (diff <= 0) {
+                // Time for next scan
+                state.nextScanTime = new Date(state.nextScanTime.getTime() + 15 * 60 * 1000);
+                state.scanProgress = 0;
+            } else {
+                const total = 15 * 60 * 1000;
+                state.scanProgress = ((total - diff) / total) * 100;
+            }
+
+            const mins = Math.floor(Math.max(0, diff) / 60000);
+            const secs = Math.floor((Math.max(0, diff) % 60000) / 1000);
+            setText('next-scan', `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`);
+            setPercent('scan-progress', state.scanProgress);
+        }
+
+        // ==================== AUTO REFRESH ====================
+        function startAutoRefresh() {
+            refreshTimer = setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    Promise.all([loadStats(), loadBuyerData(false), loadMatcherData()])
+                        .then(() => { renderAll(); loadAgents(); })
+                        .catch(error => {
+                            state.apiAvailable = false;
+                            addLog('api', `Falha ao atualizar: ${error.message}`, 'error');
+                            if (state.activeSection === 'logs') renderLogs();
+                        });
+                }
+            }, 30000);
+        }
+
+        function addMockLog() {
+            const sources = ['buyer', 'matcher', 'api', 'n8n'];
+            const messages = {
+                buyer: ['Nova varredura iniciada', 'Query "onde comprar tenis" retornou 3 tweets', 'Intenção detectada: "cadeira gamer" (95%)', 'Match catálogo: Tênis Fila (score: 42)'],
+                matcher: ['Busca dinâmica para "creatina 300g"', 'Produto encontrado: Dark Lab 300g (R$ 89,90)', 'Comissão estimada: R$ 10,79', 'Link afiliado gerado com matt_tool'],
+                api: ['POST /v1/social/x/scan-real - 200 OK', 'GET /v1/offers/active - 12 ofertas', 'POST /v1/content/queue/add - 5 itens', 'Webhook PIX recebido - R$ 299,90'],
+                n8n: ['Workflow X Buyer Intent executado', 'HTTP Request para FastAPI - sucesso', 'Telegram notificação enviada', 'Próxima execução em 15 min']
+            };
+
+            const source = sources[Math.floor(Math.random() * sources.length)];
+            const msgs = messages[source];
+            const msg = msgs[Math.floor(Math.random() * msgs.length)];
+            const levels = ['info', 'info', 'info', 'success', 'warning'];
+            const level = levels[Math.floor(Math.random() * levels.length)];
+
+            addLog(source, msg, level);
+            if (state.activeSection === 'logs') renderLogs();
+        }
+
+        function addLog(source, message, level = 'info') {
+            const now = new Date();
+            state.data.logs.push({
+                time: now.toLocaleTimeString('pt-BR', { hour12: false }),
+                source,
+                message,
+                level
+            });
+            // Keep last 500 logs
+            if (state.data.logs.length > 500) {
+                state.data.logs = state.data.logs.slice(-500);
+            }
+        }
+
+        // ==================== MANUAL SCAN ====================
+        async function runManualScan() {
+            const btn = document.getElementById('btn-run-scan');
+            btn.disabled = true;
+            btn.innerHTML = '<svg class="w-4 h-4 inline mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>Varredura...';
+
+            addLog('buyer', 'Varredura manual iniciada pelo dashboard', 'info');
+
+            try {
+                await loadBuyerData(true);
+                await loadMatcherData();
+                await loadStats();
+                renderAll();
+                addLog('buyer', 'Novas oportunidades reais carregadas; publicação requer aprovação do comandante.', 'success');
+                showToast('Varredura concluída');
+            } catch (e) {
+                addLog('buyer', `Erro na varredura: ${e.message}`, 'error');
+                showToast('Erro na varredura', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>Varredura Agora';
+            }
+        }
+
+        // ==================== UTILITIES ====================
+        function setText(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        }
+
+        function setPercent(id, percent) {
+            const el = document.getElementById(id);
+            if (el) el.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+        }
+
+        function formatTime(date) {
+            return date.toLocaleTimeString('pt-BR', { hour12: false, hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatRelativeTime(isoString) {
+            const date = new Date(isoString);
+            const diff = Date.now() - date.getTime();
+            const mins = Math.floor(diff / 60000);
+            if (mins < 1) return 'agora mesmo';
+            if (mins < 60) return `há ${mins} min`;
+            const hours = Math.floor(mins / 60);
+            if (hours < 24) return `há ${hours}h`;
+            return date.toLocaleDateString('pt-BR');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = 'success') {
+            // Simple toast
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-4 right-4 z-50 p-4 rounded-lg shadow-lg flex items-center gap-2 ${type === 'success' ? 'bg-green-600' : 'bg-red-600'} text-white`;
+            toast.innerHTML = `<span>${message}</span>`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // ==================== GLOBAL FUNCTIONS ====================
+        window.viewTweetDetails = function(tweetId) {
+            const tweet = state.data.buyerTweets.find(t => t.tweet_id === tweetId);
+            if (!tweet) return;
+
+            alert(`Tweet Details:\n\nID: ${tweet.tweet_id}\nAutor: @${tweet.author} (${tweet.author_name})\nTexto: ${tweet.text}\nProduto: ${tweet.intent?.product_name}\nConfiança: ${Math.round((tweet.intent?.intent_confidence || 0) * 100)}%\nMatch: ${tweet.match?.title || 'Nenhum'}\nResposta: ${tweet.reply_text}\nStatus X: ${tweet.x_result?.status}`);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# Local credentials and environment
+.agents/
+.vscode/
+.env
+.env.*
+!.env.example
+**/twitter_token.json
+**/*token*.json
+**/affiliate_config.json
+**/mcp_config.json
+
+# Runtime data and logs
+logs/
+**/logs/
+data/
+*.log
+intents*.csv
+intents*.txt
+sample_tweets.json
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+.next/
+out/
+
+# Generated artifacts
+.DS_Store
+*.swp
+*.tmp

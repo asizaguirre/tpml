@@ -1,0 +1,445 @@
+{
+  "name": "Lead Attendance (Multi-Channel)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-message",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-lead-message",
+      "name": "Webhook: Nova Mensagem (WhatsApp/Instagram/Telegram/etc)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "disabled": false,
+      "webhookId": "lead-message"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Normalize incoming message from any channel\nconst payload = $json;\n\n// Detect channel from payload structure\nlet channel = 'unknown';\nif (payload.entry?.[0]?.changes?.[0]?.value?.messages) channel = 'whatsapp';\nelse if (payload.object === 'instagram' || payload.instagram) channel = 'instagram';\nelse if (payload.message?.chat?.type) channel = 'telegram';\nelse if (payload.channel) channel = payload.channel;\n\n// Extract common fields\nconst leadId = payload.lead_id \n  || payload.from \n  || payload.sender?.id \n  || payload.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from\n  || payload.message?.from?.id\n  || '';\n\nconst leadName = payload.lead_name\n  || payload.profile_name\n  || payload.sender?.name\n  || payload.message?.chat?.first_name\n  || 'Lead';\n\nconst leadPhone = payload.phone\n  || payload.wa_id\n  || payload.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.wa_id\n  || '';\n\nconst messageText = payload.text\n  || payload.message_text\n  || payload.body\n  || payload.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.text?.body\n  || payload.message?.text\n  || '';\n\nconst trackingCode = payload.tracking_code\n  || payload.utm_content\n  || payload.ref\n  || '';\n\nconst messageType = payload.type || 'text';\nconst timestamp = payload.timestamp || new Date().toISOString();\n\nreturn [{\n  lead_id: leadId,\n  lead_name: leadName,\n  lead_phone: leadPhone,\n  channel,\n  message_text: messageText,\n  message_type: messageType,\n  tracking_code: trackingCode,\n  timestamp,\n  raw_payload: payload\n}];"
+      },
+      "id": "code-normalize-lead",
+      "name": "Code: Normalize Multi-Channel Lead Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/leads/get-or-create",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"lead_id\": \"{{$json.lead_id}}\",\n  \"name\": \"{{$json.lead_name}}\",\n  \"phone\": \"{{$json.lead_phone}}\",\n  \"channel\": \"{{$json.channel}}\",\n  \"tracking_code\": \"{{$json.tracking_code}}\"\n}"
+      },
+      "id": "http-get-or-create-lead",
+      "name": "HTTP: Get or Create Lead in CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        750,
+        200
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/conversations/history",
+        "method": "GET",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={\n  \"lead_id\": \"{{$json.lead_id}}\",\n  \"limit\": 10\n}"
+      },
+      "id": "http-get-conversation-history",
+      "name": "HTTP: Get Conversation History",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        750,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/agents/organic-closer/run",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"lead_id\": \"{{$json.lead_id}}\",\n  \"lead_name\": \"{{$json.lead_name}}\",\n  \"lead_phone\": \"{{$json.lead_phone}}\",\n  \"channel\": \"{{$json.channel}}\",\n  \"incoming_message\": \"{{$json.message_text}}\",\n  \"message_type\": \"{{$json.message_type}}\",\n  \"tracking_code\": \"{{$json.tracking_code}}\",\n  \"conversation_history\": {{JSON.stringify($json[\"HTTP: Get Conversation History\"]?.messages || [])}},\n  \"guardrails\": {\n    \"max_messages\": 5,\n    \"price_fixed\": true,\n    \"max_discount_pct\": 0,\n    \"no_artificial_pressure\": true,\n    \"response_time_whatsapp_sec\": 180,\n    \"response_time_instagram_sec\": 300,\n    \"response_time_telegram_sec\": 120\n  }\n}"
+      },
+      "id": "http-organic-closer-lead",
+      "name": "HTTP: OrganicCloserAgent (with History)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1000,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Prepare outbound with channel-specific routing\nconst response = $json;\nconst channel = $json.channel;\n\n// Channel-specific response time expectations\nconst responseTimes = {\n  whatsapp: 180,    // 3 min\n  instagram: 300,   // 5 min\n  telegram: 120,    // 2 min\n  default: 300\n};\n\nreturn [{\n  ...$json,\n  outbound_message: response.next_message || '',\n  outbound_channel: channel,\n  outbound_to: $json.lead_phone || $json.lead_id,\n  tracking_link: response.tracking_link || '',\n  stage: response.stage || 1,\n  should_send: response.should_send !== false,\n  delay_seconds: response.delay_seconds || 0,\n  expected_response_time: responseTimes[channel] || responseTimes.default\n}];"
+      },
+      "id": "code-prepare-lead-response",
+      "name": "Code: Prepare Lead Response (Channel-Aware)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.should_send === true}}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "if-send-lead-response",
+      "name": "IF: Should Send Response",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.MESSAGING_WEBHOOK_URL}}/send",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.MESSAGING_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"channel\": \"{{$json.outbound_channel}}\",\n  \"to\": \"{{$json.outbound_to}}\",\n  \"text\": \"{{$json.outbound_message}}\",\n  \"tracking_link\": \"{{$json.tracking_link}}\",\n  \"tracking_code\": \"{{$json.tracking_code}}\",\n  \"reply_to_message_id\": \"{{$json.message_id || ''}}\"\n}"
+      },
+      "id": "http-send-lead-response",
+      "name": "HTTP: Send Response to Lead (Multi-Channel)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1750,
+        200
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/conversations/log",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"lead_id\": \"{{$json.lead_id}}\",\n  \"channel\": \"{{$json.channel}}\",\n  \"inbound\": \"{{$json.message_text}}\",\n  \"outbound\": \"{{$json.outbound_message}}\",\n  \"stage\": {{ $json.stage }},\n  \"tracking_code\": \"{{$json.tracking_code}}\",\n  \"timestamp\": \"{{new Date().toISOString()}}\",\n  \"response_time_sec\": {{ $json.delay_seconds || 0 }}\n}"
+      },
+      "id": "http-log-lead-conversation",
+      "name": "HTTP: Log Lead Conversation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1750,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.TELEGRAM_WEBHOOK_URL}}/sendMessage",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{$env.TELEGRAM_CHAT_ID}}\",\n  \"text\": \"📨 *Nova Mensagem de Lead*\\n\\n👤 *{{$json.lead_name}}* ({{$json.channel}})\\n📱 Phone: {{$json.lead_phone || 'N/A'}}\\n🔗 Tracking: {{$json.tracking_code || 'N/A'}}\\n💬 In: {{$json.message_text?.substring(0, 150) || 'N/A'}}\\n📤 Out: {{$json.outbound_message?.substring(0, 150) || 'N/A'}}\\n🎯 Stage: {{$json.stage}}/5\\n⏱️ Response time: {{$json.delay_seconds || 0}}s\",\n  \"parse_mode\": \"Markdown\"\n}"
+      },
+      "id": "http-telegram-lead",
+      "name": "HTTP: Notify Telegram New Lead Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1750,
+        400
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.delay_seconds > 60}}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "if-slow-response",
+      "name": "IF: Slow Response Alert",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.TELEGRAM_WEBHOOK_URL}}/sendMessage",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{$env.TELEGRAM_CHAT_ID}}\",\n  \"text\": \"⚠️ *ALERTA: Resposta Lenta*\\n\\n👤 {{$json.lead_name}} ({{$json.channel}})\\n⏱️ Tempo: {{$json.delay_seconds}}s (esperado: {{$json.expected_response_time}}s)\\n💬 Última msg: {{$json.message_text?.substring(0, 100)}}\",\n  \"parse_mode\": \"Markdown\"\n}"
+      },
+      "id": "http-telegram-slow-alert",
+      "name": "HTTP: Alert Slow Response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        2250,
+        300
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Webhook: Nova Mensagem (WhatsApp/Instagram/Telegram/etc)": {
+      "main": [
+        [
+          {
+            "node": "Code: Normalize Multi-Channel Lead Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Normalize Multi-Channel Lead Message": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Get or Create Lead in CRM",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Get Conversation History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Get or Create Lead in CRM": {
+      "main": [
+        [
+          {
+            "node": "HTTP: OrganicCloserAgent (with History)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Get Conversation History": {
+      "main": [
+        [
+          {
+            "node": "HTTP: OrganicCloserAgent (with History)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: OrganicCloserAgent (with History)": {
+      "main": [
+        [
+          {
+            "node": "Code: Prepare Lead Response (Channel-Aware)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Prepare Lead Response (Channel-Aware)": {
+      "main": [
+        [
+          {
+            "node": "IF: Should Send Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Should Send Response": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Send Response to Lead (Multi-Channel)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Log Lead Conversation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Notify Telegram New Lead Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "HTTP: Send Response to Lead (Multi-Channel)": {
+      "main": [
+        [
+          {
+            "node": "IF: Slow Response Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Slow Response Alert": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Alert Slow Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "8",
+  "tags": []
+}

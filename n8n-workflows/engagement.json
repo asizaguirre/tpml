@@ -1,0 +1,282 @@
+{
+  "name": "Organic Engagement Closer",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "organic-engagement",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-engagement",
+      "name": "Webhook: Mentions/Comments/DMs",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "disabled": false,
+      "webhookId": "organic-engagement"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Normalize incoming engagement payload\nconst payload = $json;\n\nreturn [{\n  lead_id: payload.lead_id || payload.user_id || payload.from_id || '',\n  lead_name: payload.lead_name || payload.name || payload.username || 'Lead',\n  lead_phone: payload.phone || payload.whatsapp || '',\n  channel: payload.channel || payload.platform || 'instagram',\n  message_text: payload.text || payload.message || payload.content || '',\n  origin_content: payload.origin_content || payload.referral_content || '',\n  origin_hook: payload.origin_hook || '',\n  tracking_code: payload.tracking_code || payload.utm_content || '',\n  timestamp: payload.timestamp || new Date().toISOString(),\n  message_type: payload.type || 'comment', // comment, mention, dm, story_reply\n  context_version: payload.context_version || 'v1.0.0'\n}];"
+      },
+      "id": "code-normalize-engagement",
+      "name": "Code: Normalize Engagement Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/agents/organic-closer/run",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"lead_id\": \"{{$json.lead_id}}\",\n  \"lead_name\": \"{{$json.lead_name}}\",\n  \"lead_phone\": \"{{$json.lead_phone}}\",\n  \"channel\": \"{{$json.channel}}\",\n  \"incoming_message\": \"{{$json.message_text}}\",\n  \"origin_content\": \"{{$json.origin_content}}\",\n  \"origin_hook\": \"{{$json.origin_hook}}\",\n  \"tracking_code\": \"{{$json.tracking_code}}\",\n  \"message_type\": \"{{$json.message_type}}\",\n  \"context_version\": \"{{$json.context_version}}\",\n  \"guardrails\": {\n    \"max_messages\": 5,\n    \"price_fixed\": true,\n    \"max_discount_pct\": 0,\n    \"no_artificial_pressure\": true,\n    \"response_time_whatsapp_sec\": 180,\n    \"response_time_instagram_sec\": 300\n  }\n}"
+      },
+      "id": "http-organic-closer",
+      "name": "HTTP: OrganicCloserAgent (LLM)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        750,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Parse LLM response and prepare outbound message\nconst response = $json;\n\n// Expected LLM output structure:\n// {\n//   \"next_message\": \"...\",\n//   \"stage\": 1-5,\n//   \"diagnostic_questions\": [...],\n//   \"recommended_offer\": \"...\",\n//   \"tracking_link\": \"...\",\n//   \"should_send\": true/false,\n//   \"delay_seconds\": 0\n// }\n\nreturn [{\n  ...$json,\n  outbound_message: response.next_message || '',\n  outbound_channel: $json.channel,\n  outbound_to: $json.lead_phone || $json.lead_id,\n  tracking_link: response.tracking_link || '',\n  stage: response.stage || 1,\n  should_send: response.should_send !== false,\n  delay_seconds: response.delay_seconds || 0\n}];"
+      },
+      "id": "code-prepare-outbound",
+      "name": "Code: Prepare Outbound Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.should_send === true}}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "if-should-send",
+      "name": "IF: Should Send Response",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.MESSAGING_WEBHOOK_URL}}/send",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.MESSAGING_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"channel\": \"{{$json.outbound_channel}}\",\n  \"to\": \"{{$json.outbound_to}}\",\n  \"text\": \"{{$json.outbound_message}}\",\n  \"tracking_link\": \"{{$json.tracking_link}}\",\n  \"tracking_code\": \"{{$json.tracking_code}}\"\n}"
+      },
+      "id": "http-send-response",
+      "name": "HTTP: Send Response to Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1500,
+        200
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/conversations/log",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"lead_id\": \"{{$json.lead_id}}\",\n  \"channel\": \"{{$json.channel}}\",\n  \"inbound\": \"{{$json.message_text}}\",\n  \"outbound\": \"{{$json.outbound_message}}\",\n  \"stage\": {{ $json.stage }},\n  \"tracking_code\": \"{{$json.tracking_code}}\",\n  \"timestamp\": \"{{new Date().toISOString()}}\"\n}"
+      },
+      "id": "http-log-conversation",
+      "name": "HTTP: Log Conversation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.TELEGRAM_WEBHOOK_URL}}/sendMessage",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{$env.TELEGRAM_CHAT_ID}}\",\n  \"text\": \"💬 *Nova Interação Orgânica*\\n\\n👤 *{{$json.lead_name}}* ({{$json.channel}})\\n📍 Origem: {{$json.origin_content || 'Direto'}}\\n🎯 Stage: {{$json.stage}}/5\\n📝 In: {{$json.message_text?.substring(0, 100) || 'N/A'}}\\n📤 Out: {{$json.outbound_message?.substring(0, 100) || 'N/A'}}\\n🔗 Tracking: {{$json.tracking_code || 'N/A'}}\",\n  \"parse_mode\": \"Markdown\"\n}"
+      },
+      "id": "http-telegram-engagement",
+      "name": "HTTP: Notify Telegram New Engagement",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1500,
+        400
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Webhook: Mentions/Comments/DMs": {
+      "main": [
+        [
+          {
+            "node": "Code: Normalize Engagement Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Normalize Engagement Payload": {
+      "main": [
+        [
+          {
+            "node": "HTTP: OrganicCloserAgent (LLM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: OrganicCloserAgent (LLM)": {
+      "main": [
+        [
+          {
+            "node": "Code: Prepare Outbound Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Prepare Outbound Message": {
+      "main": [
+        [
+          {
+            "node": "IF: Should Send Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Should Send Response": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Send Response to Lead",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Log Conversation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Notify Telegram New Engagement",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "5",
+  "tags": []
+}

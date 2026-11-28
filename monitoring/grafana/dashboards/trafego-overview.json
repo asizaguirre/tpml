@@ -1,0 +1,57 @@
+{
+  "dashboard": {
+    "title": "Tráfego Pago + Orgânico - Overview",
+    "tags": ["trafego", "affiliate", "ml"],
+    "timezone": "America/Sao_Paulo",
+    "panels": [
+      {
+        "title": "Receita Total (7d)",
+        "type": "stat",
+        "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+        "targets": [{"expr": "sum(increase(trafego_revenue_total[7d]))", "legendFormat": "R$"}]
+      },
+      {
+        "title": "Comissões ML Affiliate",
+        "type": "stat",
+        "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+        "targets": [{"expr": "sum(increase(trafego_ml_commissions[7d]))", "legendFormat": "R$"}]
+      },
+      {
+        "title": "Pedidos PIX Confirmados",
+        "type": "stat",
+        "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+        "targets": [{"expr": "sum(increase(trafego_pix_confirmed[7d]))", "legendFormat": "count"}]
+      },
+      {
+        "title": "Leads Orgânicos Ativos",
+        "type": "stat",
+        "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+        "targets": [{"expr": "trafego_active_leads", "legendFormat": "count"}]
+      },
+      {
+        "title": "Receita por Canal (7d)",
+        "type": "piechart",
+        "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+        "targets": [{"expr": "sum by (channel) (increase(trafego_revenue_by_channel[7d]))"}]
+      },
+      {
+        "title": "Top Ofertas ML Affiliate",
+        "type": "table",
+        "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+        "targets": [{"expr": "topk(10, trafego_ml_offer_commissions)"}]
+      },
+      {
+        "title": "Conversão Orgânica por Hook",
+        "type": "barchart",
+        "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+        "targets": [{"expr": "trafego_organic_conversion_by_hook"}]
+      },
+      {
+        "title": "Alertas Ativos",
+        "type": "table",
+        "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+        "targets": [{"expr": "trafego_active_alerts"}]
+      }
+    ]
+  }
+}

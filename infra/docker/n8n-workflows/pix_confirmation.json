@@ -1,0 +1,252 @@
+{
+  "name": "Pix Payment Confirmation -> CLOSED_WON (Postgres + CRM + Thank You)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pix-payment-confirm",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "pix_webhook_in",
+      "name": "Webhook Confirmacao Pix",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst data = raw.body || raw;\n\nconst leadId = String(data.lead_id || '').trim();\nconst offerId = String(data.offer_id || 'consultoria-ia-express').trim();\nconst channel = String(data.channel || 'LINKEDIN').trim().toUpperCase();\nconst grossAmount = Number(data.gross_amount ?? data.amount ?? 0);\nconst netAmount = Number(data.net_amount ?? grossAmount);\nconst contextVersion = data.context_version ? String(data.context_version).trim() : null;\nconst publicationId = data.publication_id ? String(data.publication_id).trim() : null;\nconst notes = String(data.notes || 'Pagamento Pix confirmado no fluxo n8n').trim();\n\nconst idempotencyKey = String(\n  data.idempotency_key ||\n  data.txid ||\n  data.order_id ||\n  `pix_confirm_${leadId}_${offerId}_${grossAmount}_${contextVersion || 'active'}`\n).trim();\n\nconst orderId = String(data.order_id || `ord_${idempotencyKey.slice(0, 24)}`).trim();\n\nif (!leadId || Number.isNaN(grossAmount) || grossAmount <= 0) {\n  throw new Error('lead_id e gross_amount (> 0) sao obrigatorios para confirmar o Pix.');\n}\n\nreturn [{\n  json: {\n    lead_id: leadId,\n    offer_id: offerId,\n    channel,\n    gross_amount: grossAmount,\n    net_amount: netAmount,\n    context_version: contextVersion,\n    publication_id: publicationId,\n    idempotency_key: idempotencyKey,\n    order_id: orderId,\n    notes,\n    lead_stage: 'CLOSED_WON'\n  }\n}];"
+      },
+      "id": "pix_prep_payload",
+      "name": "Preparar Confirmacao Pix",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/payments/pix/confirm' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  order_id: $json.order_id,\n  idempotency_key: $json.idempotency_key,\n  lead_id: $json.lead_id,\n  offer_id: $json.offer_id,\n  context_version: $json.context_version,\n  publication_id: $json.publication_id,\n  channel: $json.channel,\n  acquisition_type: 'ORGANIC',\n  gross_amount: $json.gross_amount,\n  net_amount: $json.net_amount,\n  notes: $json.notes\n}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "pix_confirm_api",
+      "name": "Confirmar Pix FastAPI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO lead_chat_messages (\n  lead_id,\n  channel,\n  role,\n  message_text,\n  context_version,\n  offer_id,\n  lead_stage\n)\nVALUES (\n  $1,\n  $2,\n  'system',\n  $3,\n  $4,\n  $5,\n  'CLOSED_WON'\n)\nRETURNING id, lead_id, lead_stage, created_at;",
+        "options": {
+          "queryParams": "={{ [\n  $('Confirmar Pix FastAPI').item.json.order?.lead_id || $('Preparar Confirmacao Pix').item.json.lead_id,\n  $('Confirmar Pix FastAPI').item.json.order?.channel || $('Preparar Confirmacao Pix').item.json.channel,\n  'Pagamento Pix confirmado | Pedido: ' + ($('Confirmar Pix FastAPI').item.json.order?.order_id || $('Preparar Confirmacao Pix').item.json.order_id) + ' | Valor liquido: R$ ' + Number($('Confirmar Pix FastAPI').item.json.order?.net_amount ?? $('Preparar Confirmacao Pix').item.json.net_amount).toFixed(2),\n  $('Confirmar Pix FastAPI').item.json.order?.context_version || $('Preparar Confirmacao Pix').item.json.context_version,\n  $('Confirmar Pix FastAPI').item.json.order?.offer_id || $('Preparar Confirmacao Pix').item.json.offer_id\n] }}"
+        }
+      },
+      "id": "pix_pg_closed_won",
+      "name": "Postgres Historico CLOSED_WON",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.CRM_LEAD_STAGE_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.CRM_BEARER_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  lead_id: $('Confirmar Pix FastAPI').item.json.order?.lead_id || $('Preparar Confirmacao Pix').item.json.lead_id,\n  lead_stage: 'CLOSED_WON',\n  status: 'WON',\n  order_id: $('Confirmar Pix FastAPI').item.json.order?.order_id || $('Preparar Confirmacao Pix').item.json.order_id,\n  offer_id: $('Confirmar Pix FastAPI').item.json.order?.offer_id || $('Preparar Confirmacao Pix').item.json.offer_id,\n  channel: $('Confirmar Pix FastAPI').item.json.order?.channel || $('Preparar Confirmacao Pix').item.json.channel,\n  context_version: $('Confirmar Pix FastAPI').item.json.order?.context_version || $('Preparar Confirmacao Pix').item.json.context_version,\n  gross_amount: $('Confirmar Pix FastAPI').item.json.order?.gross_amount ?? $('Preparar Confirmacao Pix').item.json.gross_amount,\n  net_amount: $('Confirmar Pix FastAPI').item.json.order?.net_amount ?? $('Preparar Confirmacao Pix').item.json.net_amount,\n  idempotent_replay: Boolean($('Confirmar Pix FastAPI').item.json.idempotent_replay)\n}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "pix_update_crm",
+      "name": "Atualizar CRM CLOSED_WON",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1140, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "boolean"
+          },
+          "conditions": [
+            {
+              "id": "cond_first_confirm",
+              "leftValue": "={{ Boolean($('Confirmar Pix FastAPI').item.json.idempotent_replay) }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "pix_if_first_time",
+      "name": "Primeira Confirmacao Real?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1370, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const confirmResp = $('Confirmar Pix FastAPI').item.json;\nconst prepData = $('Preparar Confirmacao Pix').item.json;\n\nconst order = confirmResp.order || {};\nconst leadId = String(order.lead_id || prepData.lead_id || '').trim();\nconst channel = String(order.channel || prepData.channel || 'WHATSAPP').trim().toUpperCase();\nconst orderId = String(order.order_id || prepData.order_id || '').trim();\nconst offerId = String(order.offer_id || prepData.offer_id || 'consultoria').trim();\nconst contextVersion = order.context_version || prepData.context_version || null;\nconst netAmount = Number(order.net_amount ?? prepData.net_amount ?? 0).toFixed(2);\n\nconst isDonation = offerId.toLowerCase().startsWith('doacao') || offerId.toLowerCase().startsWith('donation');\n\nconst thankYouMessage = isDonation\n  ? [\n      'Pix recebido! Muito obrigado pelo apoio e pela doação.',\n      '',\n      'Resumo da confirmação:',\n      `- Referência: ${orderId}`,\n      `- Tipo: Doação avulsa`,\n      `- Valor confirmado: R$ ${netAmount}`,\n      '',\n      'Seu apoio ajuda a manter a operação e os experimentos ativos. Se quiser deixar algum recado ou comentário por aqui, fico à disposição.'\n    ].join('\\n')\n  : [\n      'Pagamento Pix confirmado. Muito obrigado pela confiança!',\n      '',\n      'Resumo da confirmação:',\n      `- Referência do pedido: ${orderId}`,\n      `- Item / Escopo: ${offerId}`,\n      `- Valor líquido confirmado: R$ ${netAmount}`,\n      '',\n      'Próximos passos:',\n      '1. Se ainda não me contou o cenário completo ou o seu principal objetivo, me mande por aqui em poucas linhas.',\n      '2. Vou organizar o direcionamento/alinhamento com base no que você precisa e te retorno por aqui com os próximos passos.',\n      '3. Se quiser falar diretamente comigo sobre algum detalhe específico, é só avisar por aqui.'\n    ].join('\\n');\n\nreturn [{\n  json: {\n    lead_id: leadId,\n    channel,\n    order_id: orderId,\n    offer_id: offerId,\n    context_version: contextVersion,\n    lead_stage: 'CLOSED_WON',\n    thank_you_message: thankYouMessage\n  }\n}];"
+      },
+      "id": "pix_build_thanks",
+      "name": "Montar Msg Pos Pix",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1600, 210]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO lead_chat_messages (\n  lead_id,\n  channel,\n  role,\n  message_text,\n  context_version,\n  offer_id,\n  lead_stage\n)\nVALUES (\n  $1,\n  $2,\n  'assistant',\n  $3,\n  $4,\n  $5,\n  'CLOSED_WON'\n)\nRETURNING id, created_at;",
+        "options": {
+          "queryParams": "={{ [\n  $json.lead_id,\n  $json.channel,\n  $json.thank_you_message,\n  $json.context_version,\n  $json.offer_id\n] }}"
+        }
+      },
+      "id": "pix_pg_save_thanks",
+      "name": "Postgres Salvar Msg Pos Pix",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1830, 130]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CHANNEL_SEND_MESSAGE_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.CHANNEL_API_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  lead_id: $('Montar Msg Pos Pix').item.json.lead_id,\n  channel: $('Montar Msg Pos Pix').item.json.channel,\n  message: $('Montar Msg Pos Pix').item.json.thank_you_message,\n  order_id: $('Montar Msg Pos Pix').item.json.order_id,\n  offer_id: $('Montar Msg Pos Pix').item.json.offer_id,\n  lead_stage: 'CLOSED_WON'\n}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "pix_send_thanks",
+      "name": "Enviar Msg Pos Pix ao Canal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1830, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Confirmacao Pix": {
+      "main": [
+        [
+          {
+            "node": "Preparar Confirmacao Pix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Confirmacao Pix": {
+      "main": [
+        [
+          {
+            "node": "Confirmar Pix FastAPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar Pix FastAPI": {
+      "main": [
+        [
+          {
+            "node": "Postgres Historico CLOSED_WON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Historico CLOSED_WON": {
+      "main": [
+        [
+          {
+            "node": "Atualizar CRM CLOSED_WON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar CRM CLOSED_WON": {
+      "main": [
+        [
+          {
+            "node": "Primeira Confirmacao Real?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Primeira Confirmacao Real?": {
+      "main": [
+        [
+          {
+            "node": "Montar Msg Pos Pix",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Montar Msg Pos Pix": {
+      "main": [
+        [
+          {
+            "node": "Postgres Salvar Msg Pos Pix",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Enviar Msg Pos Pix ao Canal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

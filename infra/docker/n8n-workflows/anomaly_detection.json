@@ -1,0 +1,164 @@
+{
+  "name": "Organic Anomaly Detection - SPIKE/DROP Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{"field": "cronExpression", "cronExpression": "0 */2 * * *"}],
+          "timezone": "America/Sao_Paulo"
+        }
+      },
+      "id": "schedule_trigger",
+      "name": "Schedule Trigger (Every 2h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 100]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/organic/performance?days=30' }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "get_performance",
+      "name": "Get Organic Performance (30d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 100]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/active' }}",
+        "options": {"timeout": 10000}
+      },
+      "id": "get_context",
+      "name": "Get Active Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 250]
+    },
+    {
+      "parameters": {
+        "jsCode": "const perf = $('Get Organic Performance (30d)').item.json;\nconst ctx = $('Get Active Context').item.json;\nconst breakdown = perf.breakdown || [];\nconst now = new Date();\nconst refDate = now.toISOString().split('T')[0];\n\nconst SPIKE_THRESHOLD_PCT = 40;\nconst SPIKE_FLOOR_BRL = 150;\nconst DROP_THRESHOLD_PCT = -35;\nconst DROP_BASELINE_BRL = 50;\n\nconst anomalies = [];\n\nfor (const row of breakdown) {\n  const channel = row.channel;\n  const recentNet = row.net_revenue || 0;\n  const dailyAvg = row.net_revenue / Math.max(1, (row.publications_count || 1));\n  const baseline = row.baseline_daily_avg_net || dailyAvg;\n  \n  if (baseline <= 0) continue;\n  \n  const deltaPct = ((recentNet - baseline) / baseline) * 100;\n  \n  // SPIKE detection\n  if (deltaPct >= SPIKE_THRESHOLD_PCT && recentNet >= SPIKE_FLOOR_BRL) {\n    anomalies.push({\n      channel,\n      signal: 'SPIKE',\n      delta_pct_vs_daily_avg: Math.round(deltaPct * 100) / 100,\n      recent_net_revenue: recentNet,\n      recent_daily_avg_net: dailyAvg,\n      baseline_daily_avg_net: baseline,\n      recent_paid_orders: row.paid_orders || 0,\n      recent_publications: row.publications_count || 0,\n      recommendation: `SPIKE detectado em ${channel} (+${deltaPct.toFixed(1)}%). Receita recente: R$ ${recentNet.toFixed(2)}. Ação: Investigar causa (viral, menção, sazonalidade). Se positivo, ampliar conteúdo similar. Se atípico, verificar qualidade dos leads.`\n    });\n  }\n  \n  // DROP detection\n  if (deltaPct <= DROP_THRESHOLD_PCT && baseline >= DROP_BASELINE_BRL) {\n    anomalies.push({\n      channel,\n      signal: 'DROP',\n      delta_pct_vs_daily_avg: Math.round(deltaPct * 100) / 100,\n      recent_net_revenue: recentNet,\n      recent_daily_avg_net: dailyAvg,\n      baseline_daily_avg_net: baseline,\n      recent_paid_orders: row.paid_orders || 0,\n      recent_publications: row.publications_count || 0,\n      recommendation: `DROP detectado em ${channel} (${deltaPct.toFixed(1)}%). Baseline: R$ ${baseline.toFixed(2)}. Ação: Verificar se publicações pararam, algoritmo mudou, ou saturação. Considerar novo ângulo criativo ou pausar canal temporariamente.`\n    });\n  }\n}\n\nreturn [{json: {\n  context_version: ctx.context_version,\n  reference_date: refDate,\n  anomalies,\n  total_checked: breakdown.length,\n  timestamp: now.toISOString()\n}}];"
+      },
+      "id": "detect_anomalies",
+      "name": "Detect Anomalies (SPIKE/DROP)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/organic-anomalies' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "evaluate_alerts",
+      "name": "Evaluate & Register Alerts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "boolean"},
+          "conditions": [
+            {
+              "id": "should_alert",
+              "leftValue": "={{ $json.should_alert }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "true"}
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if_alert",
+      "name": "IF Should Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1200, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/telegram' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.message, parse_mode: 'Markdown' }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "send_telegram",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1450, 50]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/slack' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.message, blocks: [{type: 'section', text: {type: 'mrkdwn', text: $json.message}}] }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "send_slack",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1450, 150]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $json;\nreturn [{json: {\n  anomaly_check_completed: true,\n  timestamp: new Date().toISOString(),\n  anomalies_found: result.items?.length || 0,\n  alerts_sent: result.should_alert,\n  suppressed_duplicates: result.suppressed_duplicates || 0\n}}];"
+      },
+      "id": "compile_result",
+      "name": "Compile Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1700, 100]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Every 2h)": {
+      "main": [
+        [{"node": "Get Organic Performance (30d)", "type": "main", "index": 0}],
+        [{"node": "Get Active Context", "type": "main", "index": 0}]
+      ]
+    },
+    "Get Organic Performance (30d)": {
+      "main": [[{"node": "Detect Anomalies (SPIKE/DROP)", "type": "main", "index": 0}]]
+    },
+    "Get Active Context": {
+      "main": [[{"node": "Detect Anomalies (SPIKE/DROP)", "type": "main", "index": 0}]]
+    },
+    "Detect Anomalies (SPIKE/DROP)": {
+      "main": [[{"node": "Evaluate & Register Alerts", "type": "main", "index": 0}]]
+    },
+    "Evaluate & Register Alerts": {
+      "main": [[{"node": "IF Should Alert?", "type": "main", "index": 0}]]
+    },
+    "IF Should Alert?": {
+      "main": [
+        [{"node": "Send Telegram Alert", "type": "main", "index": 0}],
+        [{"node": "Send Slack Alert", "type": "main", "index": 0}]
+      ]
+    },
+    "Send Telegram Alert": {
+      "main": [[{"node": "Compile Result", "type": "main", "index": 0}]]
+    },
+    "Send Slack Alert": {
+      "main": [[{"node": "Compile Result", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

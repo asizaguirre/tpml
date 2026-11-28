@@ -1,0 +1,168 @@
+{
+  "name": "Maestro Daily Financial Summary",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "hour": 5,
+              "minute": 30
+            }
+          ]
+        },
+        "timezone": "America/Sao_Paulo"
+      },
+      "id": "cron-daily",
+      "name": "Cron: Daily 05:30 BRT",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/analytics/daily-context",
+        "method": "GET",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            }
+          ]
+        }
+      },
+      "id": "http-get-context",
+      "name": "HTTP: Get Active Context + Organic Perf + Paid Orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// LLM Agent: Maestro Diário - Ranking + Resumo\n// This node simulates the LLM processing - in production, use an LLM node\nconst data = $json;\nconst contextVersion = data.context_version || 'v1.0.0';\nconst commercialOrders = (data.orders || []).filter(o => \n  !(o.offer_id?.startsWith('doacao-') || o.offer_id?.startsWith('donation-'))\n);\nconst donationOrders = (data.orders || []).filter(o => \n  o.offer_id?.startsWith('doacao-') || o.offer_id?.startsWith('donation-')\n);\n\n// Commercial revenue\nconst commercialRevenue = commercialOrders.reduce((sum, o) => sum + (o.net_amount || 0), 0);\nconst commercialCount = commercialOrders.length;\n\n// Donation revenue\nconst donationRevenue = donationOrders.reduce((sum, o) => sum + (o.net_amount || 0), 0);\nconst donationCount = donationOrders.length;\n\nconst totalNet = commercialRevenue + donationRevenue;\n\n// Top channels by net_revenue (commercial only)\nconst channelMap = new Map();\ncommercialOrders.forEach(o => {\n  const ch = o.channel || 'unknown';\n  const existing = channelMap.get(ch) || { revenue: 0, orders: 0 };\n  existing.revenue += o.net_amount || 0;\n  existing.orders += 1;\n  channelMap.set(ch, existing);\n});\nconst topChannels = Array.from(channelMap.entries())\n  .sort((a, b) => b[1].revenue - a[1].revenue || b[1].orders - a[1].orders)\n  .slice(0, 5);\n\n// Top offers by net_revenue (commercial only)\nconst offerMap = new Map();\ncommercialOrders.forEach(o => {\n  const of = o.offer_id || 'unknown';\n  const existing = offerMap.get(of) || { revenue: 0, orders: 0 };\n  existing.revenue += o.net_amount || 0;\n  existing.orders += 1;\n  offerMap.set(of, existing);\n});\nconst topOffers = Array.from(offerMap.entries())\n  .sort((a, b) => b[1].revenue - a[1].revenue || b[1].orders - a[1].orders)\n  .slice(0, 5);\n\n// Anomaly detection: drop > 30% vs 7d avg or 0 sales in 3 days\nconst alerts = [];\nconst sevenDayAvg = data.seven_day_avg_revenue || commercialRevenue;\nif (commercialRevenue < sevenDayAvg * 0.7 && sevenDayAvg > 0) {\n  alerts.push(`⚠️ Queda de receita >30% vs média 7d (R$ ${commercialRevenue.toFixed(2)} vs R$ ${sevenDayAvg.toFixed(2)})`);\n}\nconst daysZeroSales = data.days_zero_sales || 0;\nif (daysZeroSales >= 3) {\n  alerts.push(`🚨 ${daysZeroSales} dias sem vendas comerciais`);\n}\n\n// Recommendations (max 3)\nconst recommendations = [\n  topChannels.length > 0 ? `📈 Focar no canal \"${topChannels[0][0]}\" (R$ ${topChannels[0][1].revenue.toFixed(2)})` : null,\n  topOffers.length > 0 ? `🎯 Escalar oferta \"${topOffers[0][0]}\" (R$ ${topOffers[0][1].revenue.toFixed(2)})` : null,\n  alerts.length > 0 ? '🔍 Investigar causa da anomalia detectada' : '✅ Dia dentro da normalidade, manter ritmo'\n].filter(Boolean).slice(0, 3);\n\n// Format Telegram markdown\nlet telegramMessage = `MAESTRO DIÁRIO — RESUMO FINANCEIRO (Últimos 7d)\nContexto: ${contextVersion}\n\n`;\ntelegramMessage += `• Receita de Consultorias/Vendas: R$ ${commercialRevenue.toFixed(2)} (${commercialCount} pedidos)\n`;\ntelegramMessage += `• Doações via Pix: R$ ${donationRevenue.toFixed(2)} (${donationCount} apoios)\n`;\ntelegramMessage += `• Total Líquido: R$ ${totalNet.toFixed(2)}\n\n`;\n\ntelegramMessage += `Ranking Comercial (sem doações):\n`;\nif (topChannels.length > 0) {\n  telegramMessage += `- Melhor canal: ${topChannels[0][0].toUpperCase()} — R$ ${topChannels[0][1].revenue.toFixed(2)} (${topChannels[0][1].orders} vendas)\n`;\n}\nif (topOffers.length > 0) {\n  telegramMessage += `- Melhor oferta: ${topOffers[0][0]} — R$ ${topOffers[0][1].revenue.toFixed(2)} (${topOffers[0][1].orders} vendas)\n`;\n}\n\ntelegramMessage += `\nAlertas: ${alerts.length > 0 ? alerts.join('; ') : 'Nenhum'}\n\n`;\ntelegramMessage += `Recomendações para amanhã:\n`;\nrecommendations.forEach((r, i) => {\n  telegramMessage += `${i + 1}. ${r}\n`;\n});\n\nreturn [{\n  ...data,\n  commercial_revenue: commercialRevenue,\n  commercial_orders: commercialCount,\n  donation_revenue: donationRevenue,\n  donation_orders: donationCount,\n  total_net: totalNet,\n  top_channels: topChannels,\n  top_offers: topOffers,\n  alerts,\n  recommendations,\n  telegram_message: telegramMessage\n}];"
+      },
+      "id": "code-maestro-llm",
+      "name": "Code: Maestro LLM (Ranking + Resumo)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.TELEGRAM_WEBHOOK_URL}}/sendMessage",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{$env.TELEGRAM_CHAT_ID}}\",\n  \"text\": \"{{$json.telegram_message}}\",\n  \"parse_mode\": \"Markdown\"\n}"
+      },
+      "id": "http-telegram",
+      "name": "HTTP: Send to Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1000,
+        300
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{$env.SLACK_WEBHOOK_URL}}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"{{$json.telegram_message}}\",\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \"{{$json.telegram_message}}\"\n      }\n    }\n  ]\n}"
+      },
+      "id": "http-slack",
+      "name": "HTTP: Send to Slack (optional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1000,
+        450
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Cron: Daily 05:30 BRT": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Get Active Context + Organic Perf + Paid Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Get Active Context + Organic Perf + Paid Orders": {
+      "main": [
+        [
+          {
+            "node": "Code: Maestro LLM (Ranking + Resumo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Maestro LLM (Ranking + Resumo)": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Send to Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Send to Slack (optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "2",
+  "tags": []
+}

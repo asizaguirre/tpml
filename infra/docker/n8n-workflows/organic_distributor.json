@@ -1,0 +1,159 @@
+{
+  "name": "Organic Content Distributor - Posts & Community Replies",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{"field": "cronExpression", "cronExpression": "0 7,10,13,16,19,22 * * *"}],
+          "timezone": "America/Sao_Paulo"
+        }
+      },
+      "id": "schedule_trigger",
+      "name": "Schedule Trigger (Every 3h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 100]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/active' }}",
+        "options": {"timeout": 10000}
+      },
+      "id": "get_context",
+      "name": "Get Active Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Get Active Context').item.json;\nconst payload = ctx.context_payload || {};\nconst activeOffers = (payload.active_offers || []).filter(o => o.status === 'ACTIVE');\nconst creativeAngles = payload.creative_angles || {};\nconst scripts = payload.scripts || {};\nconst organicConfig = payload.organic_config || {};\n\nconst channels = organicConfig.channels || ['INSTAGRAM', 'LINKEDIN', 'TWITTER', 'THREADS'];\nconst maxPostsPerCycle = organicConfig.max_posts_per_cycle || 2;\nconst maxRepliesPerCycle = organicConfig.max_replies_per_cycle || 5;\n\nconst tasks = [];\n\n// Generate POST tasks\nfor (let i = 0; i < Math.min(maxPostsPerCycle, activeOffers.length); i++) {\n  const offer = activeOffers[i];\n  const angles = creativeAngles[offer.offer_id] || [];\n  const angle = angles[Math.floor(Math.random() * angles.length)] || {hook: '', cta: ''};\n  \n  tasks.push({\n    type: 'POST',\n    offer_id: offer.offer_id,\n    channel: channels[i % channels.length],\n    angle: angle,\n    scripts: scripts[offer.offer_id] || {},\n    context_version: ctx.context_version\n  });\n}\n\n// Generate COMMUNITY_REPLY tasks\nconst communities = organicConfig.communities || [];\nfor (let i = 0; i < Math.min(maxRepliesPerCycle, communities.length); i++) {\n  const community = communities[i];\n  tasks.push({\n    type: 'COMMUNITY_REPLY',\n    offer_id: null,\n    channel: community.platform,\n    community_or_topic: community.name,\n    keywords: community.keywords || [],\n    context_version: ctx.context_version\n  });\n}\n\nreturn tasks.map(t => ({json: t}));"
+      },
+      "id": "generate_tasks",
+      "name": "Generate Content Tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_CHAT_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: $json.prompt, max_tokens: 500, temperature: 0.8 }) }}",
+        "options": {"timeout": 60000}
+      },
+      "id": "generate_content",
+      "name": "Generate Content (LLM)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $('Generate Content Tasks').item.json;\nconst llmResp = $input.first().json;\nconst content = (llmResp.text || llmResp.output || llmResp.response || '').trim();\n\nlet ctaTarget = null;\nlet ctaIncluded = false;\n\nif (task.type === 'POST' && task.angle?.cta) {\n  ctaIncluded = true;\n  ctaTarget = task.angle.cta;\n}\n\nconst pubId = `pub_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n\nreturn [{\n  json: {\n    publication_id: pubId,\n    context_version: task.context_version,\n    offer_id: task.offer_id,\n    mode: task.type,\n    channel: task.channel,\n    community_or_topic: task.community_or_topic,\n    source_prompt_ref: `organic_${task.type.toLowerCase()}_${task.channel}`,\n    published_text: content,\n    cta_included: ctaIncluded,\n    cta_target: ctaTarget,\n    status: 'PUBLISHED',\n    published_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "prepare_publication",
+      "name": "Prepare Publication Record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/organic/publications' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "save_publication",
+      "name": "Save Publication Log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1450, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "boolean"},
+          "conditions": [
+            {
+              "id": "has_channel_api",
+              "leftValue": "={{ !!$json.publish_to_channel }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "true"}
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if_publish",
+      "name": "IF Publish to Channel?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1700, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $('Generate Content Tasks').item.json;\nconst content = $('Prepare Publication Record').item.json.published_text;\nconst channel = task.channel;\n\n// This would call actual platform APIs (Instagram, LinkedIn, Twitter, etc.)\n// For now, return mock success\nreturn [{json: {published: true, channel, external_id: `ext_${Date.now()}`}}];"
+      },
+      "id": "publish_to_platform",
+      "name": "Publish to Platform API",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1950, 50]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/organic-published' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ publications: $json, timestamp: new Date().toISOString() }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "alert_published",
+      "name": "Alert Published Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1950, 200]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Every 3h)": {
+      "main": [[{"node": "Get Active Context", "type": "main", "index": 0}]]
+    },
+    "Get Active Context": {
+      "main": [[{"node": "Generate Content Tasks", "type": "main", "index": 0}]]
+    },
+    "Generate Content Tasks": {
+      "main": [[{"node": "Generate Content (LLM)", "type": "main", "index": 0}]]
+    },
+    "Generate Content (LLM)": {
+      "main": [[{"node": "Prepare Publication Record", "type": "main", "index": 0}]]
+    },
+    "Prepare Publication Record": {
+      "main": [[{"node": "Save Publication Log", "type": "main", "index": 0}]]
+    },
+    "Save Publication Log": {
+      "main": [[{"node": "IF Publish to Channel?", "type": "main", "index": 0}]]
+    },
+    "IF Publish to Channel?": {
+      "main": [
+        [{"node": "Publish to Platform API", "type": "main", "index": 0}],
+        [{"node": "Alert Published Content", "type": "main", "index": 0}]
+      ]
+    },
+    "Publish to Platform API": {
+      "main": [[{"node": "Alert Published Content", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

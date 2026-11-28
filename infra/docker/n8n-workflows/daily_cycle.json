@@ -1,0 +1,285 @@
+{
+  "name": "Daily Autonomous Cycle - Scout, Validator, Architect, Maestro",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{"field": "cronExpression", "cronExpression": "0 6 * * *"}],
+          "timezone": "America/Sao_Paulo"
+        }
+      },
+      "id": "daily_trigger",
+      "name": "Daily Trigger 06:00 BRT",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/agents/scout/run' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ context_version: $json.context_version, date: $now.format('YYYY-MM-DD') }) }}",
+        "options": {"timeout": 300000}
+      },
+      "id": "run_scout",
+      "name": "Run Scout Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/agents/validator/run' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ scout_report: $('Run Scout Agent').item.json, context_version: $json.context_version }) }}",
+        "options": {"timeout": 300000}
+      },
+      "id": "run_validator",
+      "name": "Run Validator Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/agents/architect/run' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ validated_opportunities: $('Run Validator Agent').item.json.validated_opportunities, context_version: $json.context_version }) }}",
+        "options": {"timeout": 300000}
+      },
+      "id": "run_architect",
+      "name": "Run Architect Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/agents/maestro/run' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ validated_opportunities: $('Run Validator Agent').item.json.validated_opportunities, new_agents: $('Run Architect Agent').item.json.new_agents, context_version: $json.context_version, date: $now.format('YYYY-MM-DD') }) }}",
+        "options": {"timeout": 300000}
+      },
+      "id": "run_maestro",
+      "name": "Run Maestro Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/publish' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ context_version: $('Run Maestro Agent').item.json.new_context_version, previous_version: $json.context_version, valid_for_date: $now.format('YYYY-MM-DD'), context_payload: $('Run Maestro Agent').item.json.context_payload, snapshot_ads_state: $json.snapshot_ads_state }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "publish_context",
+      "name": "Publish New Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1450, 100]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/active' }}",
+        "options": {"timeout": 10000}
+      },
+      "id": "get_current_context",
+      "name": "Get Current Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/ads/snapshot' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ context_version: $json.context_version }) }}",
+        "options": {"timeout": 60000}
+      },
+      "id": "snapshot_ads",
+      "name": "Snapshot Ads State",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/agents/creative/run' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ context_version: $('Publish New Context').item.json.context_version, active_offers: $('Run Maestro Agent').item.json.context_payload.active_offers }) }}",
+        "options": {"timeout": 300000}
+      },
+      "id": "run_creative",
+      "name": "Run Creative Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/agents/media/run' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ context_version: $('Publish New Context').item.json.context_version, campaign_params: $('Run Maestro Agent').item.json.context_payload.campaign_params }) }}",
+        "options": {"timeout": 300000}
+      },
+      "id": "run_media",
+      "name": "Run Media Buyer Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = {\n  daily_cycle_completed: true,\n  date: $now.format('YYYY-MM-DD'),\n  new_context_version: $('Publish New Context').item.json.context_version,\n  previous_context_version: $('Get Current Context').item.json.context_version,\n  scout_report: $('Run Scout Agent').item.json,\n  validator_results: $('Run Validator Agent').item.json,\n  architect_results: $('Run Architect Agent').item.json,\n  maestro_results: $('Run Maestro Agent').item.json,\n  creative_results: $('Run Creative Agent').item.json,\n  media_results: $('Run Media Buyer Agent').item.json,\n  completed_at: new Date().toISOString()\n};\nreturn [{json: result}];"
+      },
+      "id": "compile_results",
+      "name": "Compile Daily Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/daily-cycle' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "send_daily_alert",
+      "name": "Send Daily Summary Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "boolean"},
+          "conditions": [
+            {
+              "id": "health_check",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "true"}
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "health_check",
+      "name": "Health Check",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1700, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/rollback' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ reason: 'Daily cycle health check failed' }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "auto_rollback",
+      "name": "Auto Rollback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1950, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/critical' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'DAILY_CYCLE_ROLLBACK', reason: 'Health check failed, context rolled back', details: $json }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "alert_rollback",
+      "name": "Alert Rollback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2200, 100]
+    }
+  ],
+  "connections": {
+    "Daily Trigger 06:00 BRT": {
+      "main": [[{"node": "Get Current Context", "type": "main", "index": 0}]]
+    },
+    "Get Current Context": {
+      "main": [
+        [{"node": "Run Scout Agent", "type": "main", "index": 0}],
+        [{"node": "Snapshot Ads State", "type": "main", "index": 0}]
+      ]
+    },
+    "Snapshot Ads State": {
+      "main": [[{"node": "Run Scout Agent", "type": "main", "index": 0}]]
+    },
+    "Run Scout Agent": {
+      "main": [[{"node": "Run Validator Agent", "type": "main", "index": 0}]]
+    },
+    "Run Validator Agent": {
+      "main": [
+        [{"node": "Run Architect Agent", "type": "main", "index": 0}],
+        [{"node": "Run Maestro Agent", "type": "main", "index": 0}]
+      ]
+    },
+    "Run Architect Agent": {
+      "main": [[{"node": "Run Maestro Agent", "type": "main", "index": 0}]]
+    },
+    "Run Maestro Agent": {
+      "main": [[{"node": "Publish New Context", "type": "main", "index": 0}]]
+    },
+    "Publish New Context": {
+      "main": [
+        [{"node": "Run Creative Agent", "type": "main", "index": 0}],
+        [{"node": "Run Media Buyer Agent", "type": "main", "index": 0}],
+        [{"node": "Compile Daily Results", "type": "main", "index": 0}],
+        [{"node": "Health Check", "type": "main", "index": 0}]
+      ]
+    },
+    "Run Creative Agent": {
+      "main": [[{"node": "Compile Daily Results", "type": "main", "index": 0}]]
+    },
+    "Run Media Buyer Agent": {
+      "main": [[{"node": "Compile Daily Results", "type": "main", "index": 0}]]
+    },
+    "Compile Daily Results": {
+      "main": [[{"node": "Send Daily Summary Alert", "type": "main", "index": 0}]]
+    },
+    "Health Check": {
+      "main": [
+        [{"node": "Auto Rollback", "type": "main", "index": 0}],
+        []
+      ]
+    },
+    "Auto Rollback": {
+      "main": [[{"node": "Alert Rollback", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

@@ -1,0 +1,313 @@
+{
+  "name": "Lead Attendance & Sales Flow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook/lead-message",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook_lead_message",
+      "name": "Webhook Mensagem Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/lead/messages' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $json.body.lead_id, channel: $json.body.channel || 'WHATSAPP', role: 'user', message_text: $json.body.message_text }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "save_user_message",
+      "name": "Salvar Mensagem User",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 180]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/active' }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "get_active_context",
+      "name": "GET Contexto Ativo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/lead/messages/history' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $('Webhook Mensagem Lead').item.json.body.lead_id, limit: 12 }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "get_lead_history",
+      "name": "GET Histórico Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [670, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('GET Contexto Ativo').item.json;\nconst payload = ctx.context_payload || {};\nconst activeOffers = (payload.active_offers || []).filter((o) => o.status === 'ACTIVE');\n\n// Mapa determinístico: offer_id -> checkout_url oficial\nconst officialCheckoutMap = {};\nconst sanitizedOffersForLLM = activeOffers.map((o) => {\n  officialCheckoutMap[o.offer_id] = o.checkout_url || null;\n  return {\n    offer_id: o.offer_id,\n    title: o.title,\n    role: o.role,\n    pricing: o.pricing,\n    persuasion_playbook: o.persuasion_playbook || {}\n  };\n});\n\nconst historyRows = ($('GET Histórico Lead').all() || [])\n  .map((i) => i.json)\n  .reverse();\n\nconst formattedHistory = historyRows\n  .map((m) => `[${m.role.toUpperCase()}]: ${m.message_text}`)\n  .join('\\n');\n\nconst prompt = [\n  'Atue como um Especialista de Atendimento e Vendas Consultivas.',\n  'Conduza a conversa de forma natural, humana e objetiva, oferecendo a oferta ativa mais aderente quando fizer sentido.',\n  'NUNCA escreva URLs ou links por conta própria; se o lead estiver pronto para fechar ou pedir o link, defina next_action como \"SEND_CHECKOUT\" e preencha \"recommended_offer_id\".',\n  `Contexto Ativo: ${ctx.context_version}`,\n  `Ofertas Ativas Permitidas: ${JSON.stringify(sanitizedOffersForLLM)}`,\n  `Tom de Voz: ${JSON.stringify((payload.agent_runtime_config || {}).tone_guidelines || {})}`,\n  `Termos Proibidos: ${JSON.stringify((payload.guardrails || {}).prohibited_claims || [])}`,\n  'Histórico recente da conversa:',\n  formattedHistory || '(primeira mensagem)',\n  '',\n  'Responda com a mensagem natural para o cliente e encerre EXATAMENTE com:',\n  '---JSON---',\n  '{\"lead_stage\":\"DISCOVERY|OFFER_PRESENTED|OBJECTION|CHECKOUT_SENT|CLOSED_WON|HANDOFF\",\"fit_score\":0,\"recommended_offer_id\":null,\"objection_detected\":null,\"next_action\":\"ASK_DISCOVERY|PRESENT_OFFER|SEND_CHECKOUT|FOLLOW_UP|HANDOFF_HUMAN\",\"handoff_to_human\":false}'\n].join('\\n');\n\nreturn [{\n  json: {\n    lead_id: $('Webhook Mensagem Lead').item.json.body.lead_id,\n    channel: $('Webhook Mensagem Lead').item.json.body.channel || 'WHATSAPP',\n    context_version: ctx.context_version,\n    official_checkout_map: officialCheckoutMap,\n    llm_prompt: prompt\n  }\n}];"
+      },
+      "id": "build_prompt",
+      "name": "Montar Prompt Atendimento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_CHAT_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: $json.llm_prompt, max_tokens: 800, temperature: 0.7 }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "call_llm",
+      "name": "Chamar LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1130, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('Montar Prompt Atendimento').item.json;\nconst rawResp = $input.first().json;\nconst fullText = String(rawResp.text || rawResp.output || rawResp.response || '').trim();\n\nconst parts = fullText.split('---JSON---');\nlet visibleReply = (parts[0] || '').trim();\nlet decision = {\n  lead_stage: 'DISCOVERY',\n  fit_score: 0,\n  recommended_offer_id: null,\n  objection_detected: null,\n  next_action: 'ASK_DISCOVERY',\n  handoff_to_human: false\n};\n\nif (parts[1]) {\n  try {\n    const cleanedJson = parts[1].replace(/```json|```/g, '').trim();\n    decision = { ...decision, ...JSON.parse(cleanedJson) };\n  } catch (e) {\n    // Fallback seguro\n  }\n}\n\n// Injeção determinística do checkout_url oficial\nlet finalCheckoutUrl = null;\nconst offerId = decision.recommended_offer_id;\nconst baseUrl = offerId ? meta.official_checkout_map[offerId] : null;\n\nif (decision.next_action === 'SEND_CHECKOUT' && baseUrl) {\n  const sep = baseUrl.includes('?') ? '&' : '?';\n  const ref = encodeURIComponent(`${meta.lead_id}|${offerId}|${meta.context_version}`);\n  finalCheckoutUrl = `${baseUrl}${sep}externalReference=${ref}&utm_content=${encodeURIComponent(meta.context_version)}`;\n  visibleReply = `${visibleReply}\\n\\nLink oficial para concluir sua inscrição/pedido:\\n${finalCheckoutUrl}`;\n}\n\nreturn [{\n  json: {\n    lead_id: meta.lead_id,\n    channel: meta.channel,\n    context_version: meta.context_version,\n    visible_reply: visibleReply,\n    checkout_url_sent: finalCheckoutUrl,\n    decision\n  }\n}];"
+      },
+      "id": "parse_llm",
+      "name": "Parsear LLM + Injetar Link",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1360, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/lead/messages' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $json.lead_id, channel: $json.channel, role: 'assistant', message_text: $json.visible_reply, context_version: $json.context_version, offer_id: $json.decision.recommended_offer_id, lead_stage: $json.decision.lead_stage }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "save_assistant_message",
+      "name": "Salvar Resposta Assistant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1590, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/crm/update-lead' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $json.lead_id, lead_stage: $json.decision.lead_stage, fit_score: $json.decision.fit_score, recommended_offer_id: $json.decision.recommended_offer_id, objection_detected: $json.decision.objection_detected }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "update_crm",
+      "name": "Atualizar CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1590, 180]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "boolean"
+          },
+          "conditions": [
+            {
+              "id": "cond_handoff",
+              "leftValue": "={{ $json.decision.handoff_to_human }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if_handoff",
+      "name": "IF Handoff Humano?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1820, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/handoff' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $json.lead_id, channel: $json.channel, context_version: $json.context_version, reason: 'handoff_requested', decision: $json.decision, visible_reply: $json.visible_reply }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "alert_handoff",
+      "name": "Alerta Handoff (Telegram/Slack)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2050, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    response: $json.visible_reply,\n    lead_id: $json.lead_id,\n    channel: $json.channel\n  }\n}];"
+      },
+      "id": "return_reply",
+      "name": "Retornar Resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2050, 260]
+    }
+  ],
+  "connections": {
+    "Webhook Mensagem Lead": {
+      "main": [
+        [
+          {
+            "node": "Salvar Mensagem User",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GET Contexto Ativo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GET Histórico Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar Mensagem User": {
+      "main": [
+        [
+          {
+            "node": "Montar Prompt Atendimento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Contexto Ativo": {
+      "main": [
+        [
+          {
+            "node": "Montar Prompt Atendimento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Histórico Lead": {
+      "main": [
+        [
+          {
+            "node": "Montar Prompt Atendimento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Prompt Atendimento": {
+      "main": [
+        [
+          {
+            "node": "Chamar LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chamar LLM": {
+      "main": [
+        [
+          {
+            "node": "Parsear LLM + Injetar Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear LLM + Injetar Link": {
+      "main": [
+        [
+          {
+            "node": "Salvar Resposta Assistant",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Atualizar CRM",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Handoff Humano?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Handoff Humano?": {
+      "main": [
+        [
+          {
+            "node": "Alerta Handoff (Telegram/Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retornar Resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

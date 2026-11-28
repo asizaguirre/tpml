@@ -1,0 +1,178 @@
+{
+  "name": "Maestro Diario - Performance, Ranking Comercial (Sem Doacoes) e Resumo",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 5 * * *"
+            }
+          ]
+        }
+      },
+      "id": "maestro_cron_trigger",
+      "name": "Agendamento Diario (05:30)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/active' }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "maestro_get_ctx",
+      "name": "GET Contexto Ativo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        450,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/organic/performance?days=7&include_donations=false' }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "maestro_get_perf",
+      "name": "GET Performance Organica",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        450,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  order_id,\n  offer_id,\n  context_version,\n  publication_id,\n  COALESCE(UPPER(channel), 'UNKNOWN') AS channel,\n  COALESCE(acquisition_type, 'ORGANIC') AS acquisition_type,\n  COALESCE(gross_amount, 0) AS gross_amount,\n  COALESCE(net_amount, gross_amount, 0) AS net_amount,\n  paid_at\nFROM paid_orders\nWHERE status = 'PAID'\n  AND paid_at >= NOW() - INTERVAL '7 days'\nORDER BY paid_at DESC;",
+        "options": {}
+      },
+      "id": "maestro_pg_orders",
+      "name": "Postgres Pedidos 7d",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        450,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctxData = $('GET Contexto Ativo').item.json || {};\nconst perfData = $('GET Performance Organica').item.json || {};\nconst orderRows = ($('Postgres Pedidos 7d').all() || []).map((i) => i.json);\n\nconst isDonationOffer = (offerId) => {\n  const val = String(offerId || '').trim().toLowerCase();\n  return val.startsWith('doacao-') || val.startsWith('donation-');\n};\n\nconst commercialOrders = orderRows.filter((o) => !isDonationOffer(o.offer_id));\nconst donationsOrders = orderRows.filter((o) => isDonationOffer(o.offer_id));\n\n// Ranking por canal (apenas vendas comerciais, excluindo doacoes)\nconst channelMap = {};\nfor (const o of commercialOrders) {\n  const ch = String(o.channel || 'UNKNOWN').trim().toUpperCase();\n  const amt = Number(o.net_amount ?? o.gross_amount ?? 0);\n  if (!channelMap[ch]) {\n    channelMap[ch] = { channel: ch, orders: 0, net_revenue: 0 };\n  }\n  channelMap[ch].orders += 1;\n  channelMap[ch].net_revenue += amt;\n}\nconst rankedChannels = Object.values(channelMap).sort(\n  (a, b) => b.net_revenue - a.net_revenue || b.orders - a.orders\n);\n\n// Ranking por oferta (apenas vendas comerciais, excluindo doacoes)\nconst offerMap = {};\nfor (const o of commercialOrders) {\n  const off = String(o.offer_id || 'SEM_OFERTA').trim();\n  if (isDonationOffer(off)) continue;\n  const amt = Number(o.net_amount ?? o.gross_amount ?? 0);\n  if (!offerMap[off]) {\n    offerMap[off] = { offer_id: off, orders: 0, net_revenue: 0 };\n  }\n  offerMap[off].orders += 1;\n  offerMap[off].net_revenue += amt;\n}\nconst rankedOffers = Object.values(offerMap).sort(\n  (a, b) => b.net_revenue - a.net_revenue || b.orders - a.orders\n);\n\nconst topChannel = rankedChannels[0] || perfData.top_channel || null;\nconst topOffer = rankedOffers[0] || perfData.top_offer || null;\n\nconst commercialOrdersCount = commercialOrders.length;\nconst commercialRevenue = commercialOrders.reduce(\n  (acc, o) => acc + Number(o.net_amount ?? o.gross_amount ?? 0),\n  0\n);\n\nconst donationsCount = donationsOrders.length;\nconst donationsAmount = donationsOrders.reduce(\n  (acc, o) => acc + Number(o.net_amount ?? o.gross_amount ?? 0),\n  0\n);\n\nconst totalNetRevenue = commercialRevenue + donationsAmount;\nconst contextVersion = ctxData.context_version || perfData.context_version || 'ativo';\nconst anomalies = Array.isArray(perfData.anomalies) ? perfData.anomalies : [];\n\nconst fmtBRL = (val) =>\n  Number(val || 0).toLocaleString('pt-BR', {\n    style: 'currency',\n    currency: 'BRL'\n  });\n\nconst lines = [\n  'MAESTRO DIÁRIO — RESUMO FINANCEIRO (Últimos 7d)',\n  `Contexto: ${contextVersion}`,\n  '',\n  `• Receita de Consultorias/Vendas: ${fmtBRL(commercialRevenue)} (${commercialOrdersCount} ${commercialOrdersCount === 1 ? 'pedido' : 'pedidos'})`,\n  `• Doações via Pix: ${fmtBRL(donationsAmount)} (${donationsCount} ${donationsCount === 1 ? 'apoio' : 'apoios'})`,\n  `• Total Líquido: ${fmtBRL(totalNetRevenue)}`,\n  '',\n  'Ranking Comercial (sem doações):',\n  topChannel\n    ? `- Melhor canal: ${topChannel.channel} — ${fmtBRL(topChannel.net_revenue)} (${topChannel.orders} ${topChannel.orders === 1 ? 'venda' : 'vendas'})`\n    : '- Melhor canal: sem vendas comerciais no período',\n  topOffer\n    ? `- Melhor oferta: ${topOffer.offer_id} — ${fmtBRL(topOffer.net_revenue)} (${topOffer.orders} ${topOffer.orders === 1 ? 'venda' : 'vendas'})`\n    : '- Melhor oferta: sem vendas comerciais no período'\n];\n\nif (anomalies.length > 0) {\n  lines.push('', 'Alertas de variação:');\n  for (const a of anomalies) {\n    const type = a.type || a.signal || 'ANOMALIA';\n    const desc = a.message || a.detail || JSON.stringify(a);\n    lines.push(`- [${type}] ${desc}`);\n  }\n}\n\nreturn [{\n  json: {\n    context_version: contextVersion,\n    maestro_summary_text: lines.join('\\n'),\n    commercial_orders: commercialOrdersCount,\n    commercial_net_revenue: commercialRevenue,\n    donations_count: donationsCount,\n    donations_net_amount: donationsAmount,\n    total_net_revenue: totalNetRevenue,\n    top_channel: topChannel,\n    top_offer: topOffer,\n    ranked_channels: rankedChannels,\n    ranked_offers: rankedOffers,\n    anomalies\n  }\n}];"
+      },
+      "id": "maestro_build_summary",
+      "name": "Calcular Ranking e Formatar Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.telegram.org/bot' + $env.TELEGRAM_BOT_TOKEN + '/sendMessage' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  chat_id: $env.TELEGRAM_CHAT_ID,\n  text: $json.maestro_summary_text,\n  disable_web_page_preview: true\n}) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "maestro_send_telegram",
+      "name": "Enviar Resumo Maestro Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        970,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Agendamento Diario (05:30)": {
+      "main": [
+        [
+          {
+            "node": "GET Contexto Ativo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GET Performance Organica",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Postgres Pedidos 7d",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Contexto Ativo": {
+      "main": [
+        [
+          {
+            "node": "Calcular Ranking e Formatar Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Performance Organica": {
+      "main": [
+        [
+          {
+            "node": "Calcular Ranking e Formatar Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Pedidos 7d": {
+      "main": [
+        [
+          {
+            "node": "Calcular Ranking e Formatar Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular Ranking e Formatar Resumo": {
+      "main": [
+        [
+          {
+            "node": "Enviar Resumo Maestro Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

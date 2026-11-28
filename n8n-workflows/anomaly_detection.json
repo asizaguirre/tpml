@@ -1,0 +1,311 @@
+{
+  "name": "Anomaly Detection",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "hour": 0,
+              "minute": 0
+            },
+            {
+              "hour": 2,
+              "minute": 0
+            },
+            {
+              "hour": 4,
+              "minute": 0
+            },
+            {
+              "hour": 6,
+              "minute": 0
+            },
+            {
+              "hour": 8,
+              "minute": 0
+            },
+            {
+              "hour": 10,
+              "minute": 0
+            },
+            {
+              "hour": 12,
+              "minute": 0
+            },
+            {
+              "hour": 14,
+              "minute": 0
+            },
+            {
+              "hour": 16,
+              "minute": 0
+            },
+            {
+              "hour": 18,
+              "minute": 0
+            },
+            {
+              "hour": 20,
+              "minute": 0
+            },
+            {
+              "hour": 22,
+              "minute": 0
+            }
+          ]
+        },
+        "timezone": "America/Sao_Paulo"
+      },
+      "id": "cron-anomaly-2h",
+      "name": "Cron: Every 2h",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1.2,
+      "position": [
+        250,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/analytics/anomaly-check",
+        "method": "GET",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={\n  \"period_hours\": 2,\n  \"lookback_days\": 7\n}"
+      },
+      "id": "http-get-anomaly-data",
+      "name": "HTTP: Get Metrics for Anomaly Detection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Anomaly Detector LLM\nconst data = $json;\nconst metrics = data.metrics || [];\nconst alerts = [];\nconst now = new Date();\n\n// Check cooldown - in production, read from Redis/DB\n// For now, simulate with static data\nconst cooldownCache = $getWorkflowStaticData('global');\nconst alertCooldowns = cooldownCache.alertCooldowns || {};\n\nfunction isInCooldown(alertKey) {\n  const lastAlert = alertCooldowns[alertKey];\n  if (!lastAlert) return false;\n  const hoursSince = (now - new Date(lastAlert)) / (1000 * 60 * 60);\n  return hoursSince < 24;\n}\n\nfunction setCooldown(alertKey) {\n  alertCooldowns[alertKey] = now.toISOString();\n  cooldownCache.alertCooldowns = alertCooldowns;\n}\n\nmetrics.forEach(m => {\n  const channel = m.channel || 'unknown';\n  const offerId = m.offer_id || 'unknown';\n  const hook = m.hook || 'unknown';\n  \n  // 1. Sudden conversion drop (>30% vs 7d avg)\n  if (m.conversion_rate !== undefined && m.avg_conversion_7d !== undefined) {\n    const drop = (m.avg_conversion_7d - m.conversion_rate) / m.avg_conversion_7d;\n    if (drop > 0.3 && m.avg_conversion_7d > 0) {\n      const key = `conversion_drop_${channel}_${offerId}`;\n      if (!isInCooldown(key)) {\n        alerts.push({\n          type: 'conversion_drop',\n          severity: 'high',\n          channel,\n          offer_id: offerId,\n          hook,\n          message: `📉 Conversão caiu ${(drop * 100).toFixed(0)}% (${m.conversion_rate.toFixed(2)}% vs ${m.avg_conversion_7d.toFixed(2)}% média 7d)`,\n          suggested_action: 'Revisar criativo/hook, verificar landing page, checar qualidade do tráfego',\n          current_value: m.conversion_rate,\n          baseline_value: m.avg_conversion_7d,\n          detected_at: now.toISOString()\n        });\n        setCooldown(key);\n      }\n    }\n  }\n\n  // 2. Cost spike (>50% vs 7d avg)\n  if (m.cost !== undefined && m.avg_cost_7d !== undefined) {\n    const spike = (m.cost - m.avg_cost_7d) / m.avg_cost_7d;\n    if (spike > 0.5 && m.avg_cost_7d > 0) {\n      const key = `cost_spike_${channel}_${offerId}`;\n      if (!isInCooldown(key)) {\n        alerts.push({\n          type: 'cost_spike',\n          severity: 'high',\n          channel,\n          offer_id: offerId,\n          hook,\n          message: `💸 Custo subiu ${(spike * 100).toFixed(0)}% (R$ ${m.cost.toFixed(2)} vs R$ ${m.avg_cost_7d.toFixed(2)} média 7d)`,\n          suggested_action: 'Pausar campanhas no canal, auditar lances, verificar segmentação',\n          current_value: m.cost,\n          baseline_value: m.avg_cost_7d,\n          detected_at: now.toISOString()\n        });\n        setCooldown(key);\n      }\n    }\n  }\n\n  // 3. Channel with 0 sales for 3+ days\n  if (m.days_zero_sales !== undefined && m.days_zero_sales >= 3) {\n    const key = `zero_sales_${channel}_${offerId}`;\n    if (!isInCooldown(key)) {\n      alerts.push({\n        type: 'zero_sales',\n        severity: 'critical',\n        channel,\n        offer_id: offerId,\n        hook,\n        message: `🚨 ${m.days_zero_sales} dias sem vendas no canal ${channel} / oferta ${offerId}`,\n        suggested_action: 'Pausar oferta no canal, revisar produto/preço, testar novo hook',\n        current_value: 0,\n        baseline_value: m.avg_sales_7d || 0,\n        detected_at: now.toISOString()\n      });\n      setCooldown(key);\n    }\n  }\n\n  // 4. Margin guardrail violation (<25%)\n  if (m.margin_pct !== undefined && m.margin_pct < 25 && m.orders > 0) {\n    const key = `margin_violation_${channel}_${offerId}`;\n    if (!isInCooldown(key)) {\n      alerts.push({\n        type: 'margin_violation',\n        severity: 'high',\n        channel,\n        offer_id: offerId,\n        hook,\n        message: `⚠️ Margem ${m.margin_pct.toFixed(1)}% < 25% guardrail (${m.orders} pedidos)`,\n        suggested_action: 'Pausar oferta automaticamente, renegociar custo ou aumentar preço',\n        current_value: m.margin_pct,\n        baseline_value: 25,\n        detected_at: now.toISOString()\n      });\n      setCooldown(key);\n    }\n  }\n\n  // 5. Price guardrail violation (price changed without approval)\n  if (m.current_price !== undefined && m.approved_price !== undefined) {\n    if (Math.abs(m.current_price - m.approved_price) > 0.01) {\n      const key = `price_violation_${channel}_${offerId}`;\n      if (!isInCooldown(key)) {\n        alerts.push({\n          type: 'price_violation',\n          severity: 'medium',\n          channel,\n          offer_id: offerId,\n          hook,\n          message: `💰 Preço alterado sem aprovação: R$ ${m.current_price.toFixed(2)} vs R$ ${m.approved_price.toFixed(2)} aprovado`,\n          suggested_action: 'Reverter preço, investigar quem alterou, auditar permissões',\n          current_value: m.current_price,\n          baseline_value: m.approved_price,\n          detected_at: now.toISOString()\n        });\n        setCooldown(key);\n      }\n    }\n  }\n});\n\n// Format alerts for notification\nlet alertMessage = '';\nif (alerts.length > 0) {\n  alertMessage = `🚨 *ANOMALIAS DETECTADAS* (${now.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })})\\n\\n`;\n  alerts.forEach((a, i) => {\n    const sevIcon = a.severity === 'critical' ? '🔴' : a.severity === 'high' ? '🟠' : '🟡';\n    alertMessage += `${sevIcon} *${a.type.toUpperCase()}* [${a.severity}]\\n`;\n    alertMessage += `   ${a.message}\\n`;\n    alertMessage += `   💡 Ação: ${a.suggested_action}\\n`;\n    alertMessage += `   📍 ${a.channel} / ${a.offer_id} ${a.hook !== 'unknown' ? `/ ${a.hook}` : ''}\\n\\n`;\n  });\n} else {\n  alertMessage = `✅ *Anomaly Check* (${now.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })})\\nNenhuma anomalia detectada nas últimas 2h.`;\n}\n\nreturn [{\n  ...data,\n  alerts,\n  alert_count: alerts.length,\n  alert_message: alertMessage\n}];"
+      },
+      "id": "code-anomaly-detector",
+      "name": "Code: Anomaly Detector (LLM Logic)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.alert_count > 0}}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "if-alerts-exist",
+      "name": "IF: Has Alerts",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.TELEGRAM_WEBHOOK_URL}}/sendMessage",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": \"{{$env.TELEGRAM_CHAT_ID}}\",\n  \"text\": \"{{$json.alert_message}}\",\n  \"parse_mode\": \"Markdown\"\n}"
+      },
+      "id": "http-telegram-alerts",
+      "name": "HTTP: Send Alerts to Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1250,
+        200
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{$env.SLACK_WEBHOOK_URL}}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"text\": \"{{$json.alert_message}}\",\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \"{{$json.alert_message}}\"\n      }\n    }\n  ]\n}"
+      },
+      "id": "http-slack-alerts",
+      "name": "HTTP: Send Alerts to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1250,
+        300
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{$env.PAGERDUTY_WEBHOOK_URL}}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"routing_key\": \"{{$env.PAGERDUTY_ROUTING_KEY}}\",\n  \"event_action\": \"trigger\",\n  \"payload\": {\n    \"summary\": \"Anomalia detectada: {{$json.alerts[0].type}}\",\n    \"severity\": \"{{$json.alerts[0].severity}}\",\n    \"source\": \"n8n-anomaly-detection\",\n    \"custom_details\": {{JSON.stringify($json.alerts)}}\n  }\n}"
+      },
+      "id": "http-pagerduty",
+      "name": "HTTP: Send Critical Alerts to PagerDuty",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1250,
+        400
+      ],
+      "disabled": false,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/alerts/log",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"alerts\": {{JSON.stringify($json.alerts || [])}}\n}"
+      },
+      "id": "http-log-alerts",
+      "name": "HTTP: Log Alerts to Database",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1250,
+        500
+      ],
+      "disabled": false
+    }
+  ],
+  "connections": {
+    "Cron: Every 2h": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Get Metrics for Anomaly Detection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Get Metrics for Anomaly Detection": {
+      "main": [
+        [
+          {
+            "node": "Code: Anomaly Detector (LLM Logic)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Anomaly Detector (LLM Logic)": {
+      "main": [
+        [
+          {
+            "node": "IF: Has Alerts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Log Alerts to Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Has Alerts": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Send Alerts to Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Send Alerts to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP: Send Critical Alerts to PagerDuty",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "7",
+  "tags": []
+}

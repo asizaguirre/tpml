@@ -1,0 +1,56 @@
+[project]
+name = "agent-framework"
+version = "1.0.0"
+description = "LangGraph-based Agent Framework with Context Versioning, Guardrails, and Sandbox Testing"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [
+    {name = "Growth Team", email = "growth@company.com"}
+]
+dependencies = [
+    # Core
+    "pydantic>=2.5.3,<3.0.0",
+    "pydantic-settings>=2.1.0,<3.0.0",
+
+    # LangGraph & LangChain
+    "langgraph>=0.0.34,<0.1.0",
+    "langchain-core>=0.1.40,<0.2.0",
+    "langchain-anthropic>=0.1.20,<0.2.0",
+
+    # Database
+    "psycopg[pool,binary]>=3.1.18,<3.2.0",
+    "redis>=5.0.0,<6.0.0",
+
+    # HTTP
+    "httpx>=0.26.0,<0.27.0",
+
+    # Observability
+    "opentelemetry-api>=1.22.0,<1.23.0",
+    "opentelemetry-sdk>=1.22.0,<1.23.0",
+    "prometheus-client>=0.19.0,<0.20.0",
+
+    # Utilities
+    "structlog>=24.1.0,<25.0.0",
+    "tenacity>=8.2.3,<9.0.0",
+    "python-json-logger>=2.0.7,<3.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0,<8.0.0",
+    "pytest-asyncio>=0.21.0,<0.22.0",
+    "pytest-mock>=3.12.0,<4.0.0",
+    "faker>=20.1.0,<21.0.0",
+    "black>=23.12.0,<24.0.0",
+    "isort>=5.13.0,<6.0.0",
+    "ruff>=0.1.0,<0.2.0",
+    "mypy>=1.8.0,<1.9.0",
+]
+
+[build-system]
+requires = ["poetry-core>=1.8.0,<2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+package-mode = false

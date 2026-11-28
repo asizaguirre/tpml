@@ -1,0 +1,281 @@
+{
+  "name": "PIX Payment Confirmation",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pix-payment-confirm",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-pix",
+      "name": "Webhook: PIX Payment Confirm",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        250,
+        300
+      ],
+      "disabled": false,
+      "webhookId": "pix-payment-confirm"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Normalize payload and generate idempotency key\nconst payload = $json.body || $json;\nconst offerId = payload.offer_id || payload.external_reference || '';\nconst trackingCode = payload.tracking_code || payload.utm_content || '';\nconst grossAmount = parseFloat(payload.gross_amount || payload.amount || 0);\nconst netAmount = parseFloat(payload.net_amount || payload.liquid_amount || grossAmount * 0.97);\nconst leadName = payload.lead_name || payload.customer_name || 'Cliente';\nconst channel = payload.channel || payload.source || 'pix';\nconst contextVersion = payload.context_version || 'v1.0.0';\n\n// Generate idempotency key from transaction ID + offer ID\nconst transactionId = payload.transaction_id || payload.id || payload.pix_tx_id || '';\nconst idempotencyKey = `pix_${transactionId}_${offerId}`.replace(/[^a-zA-Z0-9_]/g, '_');\n\nreturn [{\n  ...payload,\n  offer_id: offerId,\n  tracking_code: trackingCode,\n  gross_amount: grossAmount,\n  net_amount: netAmount,\n  lead_name: leadName,\n  channel: channel,\n  context_version: contextVersion,\n  idempotency_key: idempotencyKey,\n  transaction_id: transactionId\n}];"
+      },
+      "id": "normalize-payload",
+      "name": "Code: Normalize Payload + Idempotency",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FASTAPI_BASE_URL}}/v1/payments/pix/confirm",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.FASTAPI_API_KEY}}"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "={{$json.idempotency_key}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}"
+      },
+      "id": "http-fastapi-confirm",
+      "name": "HTTP Request: FastAPI Confirm",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        750,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.idempotent_replay === false}}",
+              "operation": "true"
+            }
+          ]
+        }
+      },
+      "id": "if-not-replay",
+      "name": "IF: Not Idempotent Replay",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "schema": "public",
+        "table": "payment_history",
+        "columns": {
+          "column1": "idempotency_key",
+          "column2": "offer_id",
+          "column3": "gross_amount",
+          "column4": "net_amount",
+          "column5": "lead_name",
+          "column6": "channel",
+          "column7": "tracking_code",
+          "column8": "status",
+          "column9": "context_version",
+          "column10": "created_at"
+        },
+        "values": {
+          "value1": "={{$json.idempotency_key}}",
+          "value2": "={{$json.offer_id}}",
+          "value3": "={{$json.gross_amount}}",
+          "value4": "={{$json.net_amount}}",
+          "value5": "={{$json.lead_name}}",
+          "value6": "={{$json.channel}}",
+          "value7": "={{$json.tracking_code}}",
+          "value8": "'CLOSED_WON'",
+          "value9": "={{$json.context_version}}",
+          "value10": "={{new Date().toISOString()}}"
+        }
+      },
+      "id": "postgres-insert",
+      "name": "Postgres: Insert History CLOSED_WON",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.1,
+      "position": [
+        1250,
+        200
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "url": "={{$env.CRM_WEBHOOK_URL}}/leads/{{$json.lead_id || $json.idempotency_key}}/status",
+        "method": "PATCH",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.CRM_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"status\": \"CLOSED_WON\",\n  \"amount\": {{ $json.net_amount }},\n  \"offer_id\": \"{{$json.offer_id}}\",\n  \"tracking_code\": \"{{$json.tracking_code}}\",\n  \"paid_at\": \"{{new Date().toISOString()}}\"\n}"
+      },
+      "id": "http-crm-update",
+      "name": "HTTP Request: Update CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1250,
+        300
+      ],
+      "disabled": true,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Generate post-payment message based on offer type\nconst offerId = $json.offer_id || '';\nconst isDonation = offerId.startsWith('doacao-') || offerId.startsWith('donation-');\nconst leadName = $json.lead_name || 'Cliente';\nconst trackingCode = $json.tracking_code || '';\nconst grossAmount = $json.gross_amount || 0;\nconst netAmount = $json.net_amount || 0;\nconst channel = $json.channel || 'pix';\n\nlet messageText = '';\nlet messageType = isDonation ? 'donation' : 'sale';\nlet nextAction = isDonation ? 'thank_only' : 'send_access';\n\nif (isDonation) {\n  messageText = `Obrigado pelo apoio, ${leadName}! 💚\n\nSua doação de R$ ${grossAmount.toFixed(2)} faz diferença real.\n${trackingCode ? `Código: ${trackingCode}` : ''}`;\n} else {\n  messageText = `Pagamento confirmado, ${leadName}! ✅\n\nSeu acesso ao ${offerId.replace(/^[^_]+_/, '')} já está liberado.\n${trackingCode ? `Tracking: ${trackingCode}` : ''}\n\nQualquer dúvida, é só chamar.`;\n}\n\nreturn [{\n  ...$json,\n  message_type: messageType,\n  message_text: messageText,\n  next_action: nextAction\n}];"
+      },
+      "id": "code-generate-message",
+      "name": "Code: Generate Post-Pix Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        300
+      ],
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "url": "={{$env.MESSAGING_WEBHOOK_URL}}/send",
+        "method": "POST",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.MESSAGING_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"channel\": \"{{$json.channel}}\",\n  \"to\": \"{{$json.lead_phone || $json.lead_id}}\",\n  \"text\": \"{{$json.message_text}}\",\n  \"tracking_code\": \"{{$json.tracking_code}}\"\n}"
+      },
+      "id": "http-send-message",
+      "name": "HTTP Request: Send Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1750,
+        300
+      ],
+      "disabled": true,
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Webhook: PIX Payment Confirm": {
+      "main": [
+        [
+          {
+            "node": "Code: Normalize Payload + Idempotency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Normalize Payload + Idempotency": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request: FastAPI Confirm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request: FastAPI Confirm": {
+      "main": [
+        [
+          {
+            "node": "IF: Not Idempotent Replay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Not Idempotent Replay": {
+      "main": [
+        [
+          {
+            "node": "Code: Generate Post-Pix Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Code: Generate Post-Pix Message": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "1",
+  "tags": []
+}

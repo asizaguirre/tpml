@@ -1,0 +1,212 @@
+{
+  "name": "Revenue Check - Margin Validation & Guardrails",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{"field": "cronExpression", "cronExpression": "0 */4 * * *"}],
+          "timezone": "America/Sao_Paulo"
+        }
+      },
+      "id": "schedule_trigger",
+      "name": "Schedule Trigger (Every 4h)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [200, 100]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/active' }}",
+        "options": {"timeout": 10000}
+      },
+      "id": "get_context",
+      "name": "Get Active Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/revenue/metrics' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ context_version: $json.context_version, hours: 4 }) }}",
+        "options": {"timeout": 60000}
+      },
+      "id": "get_revenue_metrics",
+      "name": "Get Revenue Metrics (4h)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Get Active Context').item.json;\nconst metrics = $('Get Revenue Metrics (4h)').item.json;\nconst payload = ctx.context_payload || {};\nconst guardrails = payload.guardrails || {};\nconst minMargin = guardrails.min_net_margin_pct || 25;\n\nconst violations = [];\nconst warnings = [];\n\nfor (const offer of metrics.offers || []) {\n  const netMargin = offer.net_margin_pct;\n  const offerId = offer.offer_id;\n  \n  if (netMargin < minMargin) {\n    violations.push({\n      type: 'MARGIN_BELOW_GUARDRAIL',\n      offer_id: offerId,\n      current_margin: netMargin,\n      required_margin: minMargin,\n      net_revenue: offer.net_revenue,\n      gross_revenue: offer.gross_revenue,\n      action: 'PAUSE_OFFER',\n      message: `Oferta ${offerId} com margem ${netMargin}% abaixo do mínimo ${minMargin}%`\n    });\n  } else if (netMargin < minMargin * 1.2) {\n    warnings.push({\n      type: 'MARGIN_WARNING',\n      offer_id: offerId,\n      current_margin: netMargin,\n      required_margin: minMargin,\n      message: `Oferta ${offerId} com margem ${netMargin}% próxima do limite (${minMargin}%)`\n    });\n  }\n  \n  // Check CAC payback\n  const cacPayback = offer.cac_payback_days;\n  const maxPayback = guardrails.max_cac_payback_days || 30;\n  if (cacPayback > maxPayback) {\n    warnings.push({\n      type: 'CAC_PAYBACK_WARNING',\n      offer_id: offerId,\n      cac_payback_days: cacPayback,\n      max_allowed: maxPayback,\n      message: `Oferta ${offerId} CAC payback ${cacPayback} dias excede máximo ${maxPayback}`\n    });\n  }\n}\n\nreturn [{json: {\n  context_version: ctx.context_version,\n  violations,\n  warnings,\n  checked_at: new Date().toISOString(),\n  total_offers: metrics.offers?.length || 0\n}}];"
+      },
+      "id": "check_guardrails",
+      "name": "Check Margin & CAC Guardrails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [950, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "boolean"},
+          "conditions": [
+            {
+              "id": "has_violations",
+              "leftValue": "={{ $json.violations.length > 0 }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "true"}
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if_violations",
+      "name": "IF Has Violations?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1200, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/internal/offers/pause' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ offer_ids: $json.violations.map(v => v.offer_id), reason: 'MARGIN_BELOW_GUARDRAIL', context_version: $json.context_version }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "pause_offers",
+      "name": "Pause Violating Offers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1450, 50]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/validate-and-build' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ draft_context: $json.context_payload, offer_metrics: $json.metrics.offers, guardrails: $json.guardrails }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "revalidate_context",
+      "name": "Revalidate Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1450, 150]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "boolean"},
+          "conditions": [
+            {
+              "id": "revalidated",
+              "leftValue": "={{ $json.approved }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "true"}
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if_revalidated",
+      "name": "IF Context Revalidated?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1700, 150]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/publish' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ context_version: $json.validated_context.new_version, previous_version: $json.context_version, valid_for_date: $now.format('YYYY-MM-DD'), context_payload: $json.validated_context, snapshot_ads_state: $json.snapshot_ads_state }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "publish_updated_context",
+      "name": "Publish Updated Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1950, 150]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/revenue' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'REVENUE_CHECK', violations: $json.violations, warnings: $json.warnings, actions_taken: $json.actions_taken || [], timestamp: new Date().toISOString() }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "alert_revenue",
+      "name": "Alert Revenue Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1950, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json;\nconst actions = [];\n\nif (input.violations && input.violations.length > 0) {\n  actions.push(...input.violations.map(v => `PAUSED: ${v.offer_id} (${v.message})`));\n}\n\nreturn [{json: {\n  ...input,\n  actions_taken: actions\n}}];"
+      },
+      "id": "compile_actions",
+      "name": "Compile Actions Taken",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1700, 50]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Every 4h)": {
+      "main": [[{"node": "Get Active Context", "type": "main", "index": 0}]]
+    },
+    "Get Active Context": {
+      "main": [[{"node": "Get Revenue Metrics (4h)", "type": "main", "index": 0}]]
+    },
+    "Get Revenue Metrics (4h)": {
+      "main": [[{"node": "Check Margin & CAC Guardrails", "type": "main", "index": 0}]]
+    },
+    "Check Margin & CAC Guardrails": {
+      "main": [
+        [{"node": "IF Has Violations?", "type": "main", "index": 0}],
+        [{"node": "Compile Actions Taken", "type": "main", "index": 0}]
+      ]
+    },
+    "IF Has Violations?": {
+      "main": [
+        [{"node": "Pause Violating Offers", "type": "main", "index": 0}],
+        [{"node": "Compile Actions Taken", "type": "main", "index": 0}]
+      ]
+    },
+    "Pause Violating Offers": {
+      "main": [[{"node": "Revalidate Context", "type": "main", "index": 0}]]
+    },
+    "Revalidate Context": {
+      "main": [[{"node": "IF Context Revalidated?", "type": "main", "index": 0}]]
+    },
+    "IF Context Revalidated?": {
+      "main": [
+        [{"node": "Publish Updated Context", "type": "main", "index": 0}],
+        [{"node": "Compile Actions Taken", "type": "main", "index": 0}]
+      ]
+    },
+    "Publish Updated Context": {
+      "main": [[{"node": "Compile Actions Taken", "type": "main", "index": 0}]]
+    },
+    "Compile Actions Taken": {
+      "main": [[{"node": "Alert Revenue Check", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "name": "Community Engagement - Replies & Interactions",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook/community-mention",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook_mention",
+      "name": "Webhook Community Mention",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 100]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/context/active' }}",
+        "options": {"timeout": 10000}
+      },
+      "id": "get_context",
+      "name": "Get Active Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const mention = $('Webhook Community Mention').item.json.body;\nconst ctx = $('Get Active Context').item.json;\nconst payload = ctx.context_payload || {};\nconst scripts = payload.scripts || {};\nconst guardrails = payload.guardrails || {};\n\nconst prompt = [\n  'Você é um especialista da marca respondendo a menções/comentários em comunidades.',\n  'Responda de forma natural, útil e alinhada ao tom de voz da marca.',\n  'NUNCA faça venda direta; apenas ajude, eduque ou direcione sutilmente.',\n  `Tom de voz: ${JSON.stringify((payload.agent_runtime_config || {}).tone_guidelines || {})}`,\n  `Termos proibidos: ${JSON.stringify(guardrails.prohibited_claims || [])}`,\n  `Contexto da menção: ${JSON.stringify(mention)}`,\n  'Plataforma: ' + mention.platform,\n  'Autor: ' + mention.author,\n  'Conteúdo: ' + mention.text,\n  '',\n  'Responda APENAS com o texto da resposta (máx 280 chars para Twitter, 2000 para outros).'\n].join('\\n');\n\nreturn [{\n  json: {\n    mention_id: mention.id,\n    platform: mention.platform,\n    author: mention.author,\n    original_text: mention.text,\n    context_version: ctx.context_version,\n    llm_prompt: prompt\n  }\n}];"
+      },
+      "id": "build_reply_prompt",
+      "name": "Build Reply Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LLM_CHAT_ENDPOINT }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: $json.llm_prompt, max_tokens: 300, temperature: 0.7 }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "generate_reply",
+      "name": "Generate Reply (LLM)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('Build Reply Prompt').item.json;\nconst rawResp = $input.first().json;\nconst replyText = (rawResp.text || rawResp.output || rawResp.response || '').trim();\n\n// Validações de segurança\nconst prohibited = ['resultado garantido', 'lucro certo', 'dinheiro rápido', 'ganhe dinheiro dormindo'];\nconst lowerReply = replyText.toLowerCase();\nconst hasProhibited = prohibited.some(p => lowerReply.includes(p));\n\nif (hasProhibited || replyText.length < 5 || replyText.length > 3000) {\n  return [{json: {safe: false, reason: hasProhibited ? 'prohibited_terms' : 'length_issue', original: replyText}}];\n}\n\nreturn [{json: {\n  safe: true,\n  reply_text: replyText,\n  mention_id: meta.mention_id,\n  platform: meta.platform,\n  author: meta.author,\n  context_version: meta.context_version\n}}];"
+      },
+      "id": "validate_reply",
+      "name": "Validate Reply Safety",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "boolean"},
+          "conditions": [
+            {
+              "id": "is_safe",
+              "leftValue": "={{ $json.safe }}",
+              "rightValue": true,
+              "operator": {"type": "boolean", "operation": "true"}
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if_safe",
+      "name": "IF Reply Safe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1450, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const reply = $('Validate Reply Safety').item.json;\n\n// This would call actual platform APIs to post the reply\n// For now, return mock success\nreturn [{json: {posted: true, platform: reply.platform, reply_id: `reply_${Date.now()}`, reply_text: reply.reply_text}}];"
+      },
+      "id": "post_reply",
+      "name": "Post Reply to Platform",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1700, 50]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/organic/publications' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ publication_id: `reply_${Date.now()}_${Math.random().toString(36).substr(2,9)}`, context_version: $json.context_version, offer_id: null, mode: 'COMMUNITY_REPLY', channel: $json.platform, community_or_topic: $json.platform, source_prompt_ref: 'engagement_reply', published_text: $json.reply_text, cta_included: false, status: 'PUBLISHED', published_at: new Date().toISOString() }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "log_reply",
+      "name": "Log Reply Publication",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1700, 150]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/engagement' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'COMMUNITY_REPLY', platform: $json.platform, author: $json.author, original_text: $json.original_text, reply_text: $json.reply_text, timestamp: new Date().toISOString() }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "alert_reply",
+      "name": "Alert Engagement",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1950, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL + '/v1/alerts/engagement' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'REPLY_BLOCKED', platform: $json.platform, author: $json.author, original_text: $json.original_text, reason: $json.reason, blocked_reply: $json.original, timestamp: new Date().toISOString() }) }}",
+        "options": {"timeout": 30000}
+      },
+      "id": "alert_blocked",
+      "name": "Alert Blocked Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1700, 250]
+    }
+  ],
+  "connections": {
+    "Webhook Community Mention": {
+      "main": [[{"node": "Get Active Context", "type": "main", "index": 0}]]
+    },
+    "Get Active Context": {
+      "main": [[{"node": "Build Reply Prompt", "type": "main", "index": 0}]]
+    },
+    "Build Reply Prompt": {
+      "main": [[{"node": "Generate Reply (LLM)", "type": "main", "index": 0}]]
+    },
+    "Generate Reply (LLM)": {
+      "main": [[{"node": "Validate Reply Safety", "type": "main", "index": 0}]]
+    },
+    "Validate Reply Safety": {
+      "main": [[{"node": "IF Reply Safe?", "type": "main", "index": 0}]]
+    },
+    "IF Reply Safe?": {
+      "main": [
+        [{"node": "Post Reply to Platform", "type": "main", "index": 0}],
+        [{"node": "Alert Blocked Reply", "type": "main", "index": 0}]
+      ]
+    },
+    "Post Reply to Platform": {
+      "main": [
+        [{"node": "Log Reply Publication", "type": "main", "index": 0}],
+        [{"node": "Alert Engagement", "type": "main", "index": 0}]
+      ]
+    },
+    "Log Reply Publication": {
+      "main": [[{"node": "Alert Engagement", "type": "main", "index": 0}]]
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}
