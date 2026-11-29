@@ -492,6 +492,7 @@
                                 <span id="ollama-badge" class="badge badge-catalog">IA Local: verificando...</span>
                                 <button onclick="runSocialAutomationNow()" id="btn-auto-now" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium">Executar Automação Agora</button>
                                 <button onclick="publishOneOfferNow()" id="btn-pub-offer" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium">Publicar 1 Oferta</button>
+                                <button onclick="syncGithubPagesNow()" id="btn-sync-gh" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium">Atualizar Site Público</button>
                             </div>
                         </div>
 
@@ -1642,6 +1643,19 @@
                 showToast(`Agendamento salvo: a cada ${minutes} min`);
             } catch (e) {
                 showToast(`Erro ao salvar agenda: ${e.message}`, 'error');
+            }
+        }
+
+        async function syncGithubPagesNow() {
+            const btn = document.getElementById('btn-sync-gh');
+            if (btn) { btn.disabled = true; btn.textContent = 'Publicando site...'; }
+            try {
+                const res = await apiRequest('/v1/social/github-pages/sync', { method: 'POST' });
+                showToast(`Site atualizado com ${res.products_published} produtos!`);
+            } catch (e) {
+                showToast(`Erro ao atualizar site: ${e.message}`, 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Atualizar Site Público'; }
             }
         }
 

@@ -103,6 +103,23 @@ X_INTENTS_DETECTED = Counter('trafego_x_intents_total', 'X buyer intents detecte
 X_REPLIES_SENT = Counter('trafego_x_replies_total', 'X affiliate replies sent')
 LINK_CLICKS_TOTAL = Counter('trafego_link_clicks_total', 'Total link clicks', ['offer_id'])
 
+# Agent metrics
+AGENTS_TOTAL = Gauge('trafego_agents_total', 'Total agents', ['role', 'specialty', 'status'])
+RECOMMENDATIONS_PENDING = Gauge('trafego_recommendations_pending', 'Pending recommendations')
+RECOMMENDATIONS_PUBLISHED = Counter('trafego_recommendations_published_total', 'Published recommendations')
+RECOMMENDATIONS_STATUS_CHANGES = Counter('trafego_recommendations_status_changes_total', 'Recommendation status changes', ['recommendation_status'])
+MATCH_RATE = Gauge('trafego_match_rate', 'Intent to product match rate percentage')
+AGENT_RESPONSE_DURATION = Histogram('trafego_agent_response_duration_seconds', 'Agent response duration', ['agent_id'])
+
+# Offer metrics
+OFFERS_BY_CATEGORY = Gauge('trafego_offers_by_category', 'Offers by category', ['category'])
+RECOMMENDATIONS_BY_OFFER = Gauge('trafego_recommendations_by_offer', 'Recommendations by offer', ['offer_id'])
+
+# Business metrics
+CONVERSION_RATE = Gauge('trafego_conversion_rate', 'Conversion rate by channel', ['channel'])
+ORGANIC_CONVERSION_BY_HOOK = Gauge('trafego_organic_conversion_by_hook', 'Organic conversion by hook', ['hook'])
+ACTIVE_ALERTS = Gauge('trafego_active_alerts', 'Active alerts')
+
 # ==================== DATABASE ====================
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -541,6 +558,55 @@ async def metrics_middleware(request: Request, call_next):
 async def health():
     return {"status": "healthy", "timestamp": datetime.utcnow().isoformat()}
 
+
+@app.get("/termos-de-servico", response_class=HTMLResponse)
+async def terms_of_service():
+    return HTMLResponse(
+        content="""<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Termos de Serviço - Achou Levou Ofertas</title>
+<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:820px;margin:40px auto;padding:0 20px;line-height:1.6;color:#1e293b}</style>
+</head>
+<body>
+<h1>Termos de Serviço — Achou Levou Ofertas</h1>
+<p><strong>Última atualização:</strong> 29 de novembro de 2026</p>
+<p>O aplicativo <strong>Achou Levou Ofertas</strong> (operado por Alam Izaguirre) realiza curadoria, divulgação e recomendação de ofertas de produtos disponíveis no Mercado Livre por meio do programa oficial de afiliados.</p>
+<h2>1. Uso do Serviço</h2>
+<p>As integrações com redes sociais autorizadas pelo titular da conta são utilizadas exclusivamente para publicar ofertas verificadas e responder solicitações públicas de recomendação de produtos.</p>
+<h2>2. Links de Afiliados</h2>
+<p>Os links divulgados direcionam o usuário ao site oficial do Mercado Livre com código de afiliado (<code>ala_izaguirre</code>). Preços, estoque e condições de entrega são de responsabilidade do vendedor e da plataforma de destino.</p>
+<h2>3. Contato</h2>
+<p>Em caso de dúvidas, entre em contato pelo perfil oficial <strong>@achoulevou.bsky.social</strong>.</p>
+</body></html>"""
+    )
+
+
+@app.get("/politica-de-privacidade", response_class=HTMLResponse)
+async def privacy_policy():
+    return HTMLResponse(
+        content="""<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Política de Privacidade - Achou Levou Ofertas</title>
+<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:820px;margin:40px auto;padding:0 20px;line-height:1.6;color:#1e293b}</style>
+</head>
+<body>
+<h1>Política de Privacidade — Achou Levou Ofertas</h1>
+<p><strong>Última atualização:</strong> 29 de novembro de 2026</p>
+<p>Esta Política de Privacidade descreve como o aplicativo <strong>Achou Levou Ofertas</strong> trata informações durante a integração com APIs de redes sociais (Meta, TikTok, Bluesky, X e Telegram).</p>
+<h2>1. Dados Coletados</h2>
+<ul>
+<li>Tokens de autenticação OAuth autorizados exclusivamente pelo administrador da conta para publicação de conteúdo.</li>
+<li>Textos públicos de postagens que solicitam recomendações de produtos, processados localmente apenas para identificar correspondência com o catálogo de ofertas.</li>
+</ul>
+<h2>2. Compartilhamento e Armazenamento</h2>
+<p>Não vendemos nem compartilhamos dados pessoais com terceiros. Os tokens ficam armazenados localmente em ambiente protegido e são usados apenas para executar as publicações autorizadas.</p>
+<h2>3. Exclusão de Dados</h2>
+<p>O usuário pode revogar o acesso a qualquer momento nas configurações de aplicativos da respectiva rede social (Meta, TikTok, Google ou Bluesky).</p>
+</body></html>"""
+    )
+
 @app.get("/metrics")
 async def metrics():
     return Response(content=generate_latest(), media_type="text/plain")
@@ -647,6 +713,12 @@ async def upsert_offer(
 
     ACTIVE_OFFERS.set(db.query(Offer).filter(Offer.status == "active").count())
 
+    # Update offers by category
+    for cat, count in db.query(Offer.category, db.func.count(Offer.id)).filter(
+        Offer.status == "active"
+    ).group_by(Offer.category).all():
+        OFFERS_BY_CATEGORY.labels(category=cat or "unknown").set(count)
+
     return {"success": True, "offer_id": existing.offer_id}
 
 @app.get("/v1/offers/active")
@@ -661,6 +733,15 @@ async def get_active_offers(
             Conversation.offer_id.isnot(None),
         ).distinct().all()
     }
+
+    # Update recommendations by offer
+    for offer in offers:
+        count = db.query(Conversation).filter(
+            Conversation.offer_id == offer.offer_id,
+            Conversation.recommendation_status == "published",
+        ).count()
+        RECOMMENDATIONS_BY_OFFER.labels(offer_id=offer.offer_id).set(count)
+
     return {"offers": [
         {
             "offer_id": o.offer_id,
@@ -1612,6 +1693,14 @@ async def publish_agent_recommendation(
     recommendation.x_tweet_id = result.get("published_tweet_id")
     recommendation.x_post_mode = result.get("mode")
     db.commit()
+
+    # Update metrics
+    RECOMMENDATIONS_PUBLISHED.inc()
+    RECOMMENDATIONS_STATUS_CHANGES.labels(recommendation_status="published").inc()
+    RECOMMENDATIONS_PENDING.set(
+        db.query(Conversation).filter(Conversation.recommendation_status == "pending").count()
+    )
+
     return {"success": True, "status": "published", "published_tweet_id": result.get("published_tweet_id")}
 
 
@@ -1627,6 +1716,13 @@ async def archive_agent_recommendation(
         raise HTTPException(404, "Oportunidade pendente não encontrada ou já tratada")
     recommendation.recommendation_status = "archived"
     db.commit()
+
+    # Update metrics
+    RECOMMENDATIONS_STATUS_CHANGES.labels(recommendation_status="archived").inc()
+    RECOMMENDATIONS_PENDING.set(
+        db.query(Conversation).filter(Conversation.recommendation_status == "pending").count()
+    )
+
     return {"success": True, "status": "archived"}
 
 
@@ -2195,6 +2291,18 @@ async def metrics_summary(db: Session = Depends(get_db), api_key: str = Depends(
     recommendations_published = db.query(Conversation).filter(
         Conversation.recommendation_status == "published"
     ).count()
+
+    # Update metrics
+    ACTIVE_OFFERS.set(total_offers)
+    ACTIVE_LEADS.set(total_leads)
+    RECOMMENDATIONS_PENDING.set(recommendations_pending)
+    RECOMMENDATIONS_PUBLISHED.inc(recommendations_published)
+
+    # Update agents metrics
+    agents = db.query(AgentRole).all()
+    for agent in agents:
+        AGENTS_TOTAL.labels(role=agent.role, specialty=agent.specialty, status=agent.status).set(1)
+
     return {
         "active_offers": total_offers,
         "active_leads": total_leads,

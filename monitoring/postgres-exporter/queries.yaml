@@ -1,0 +1,247 @@
+# Custom queries for postgres-exporter
+# Ref: https://github.com/prometheuscommunity/postgres-exporter#adding-custom-queries
+
+pg_database:
+  query: |
+    SELECT
+      datname,
+      pg_database_size(datname) as size_bytes,
+      pg_stat_get_db_numbackends(datname) as numbackends,
+      pg_stat_get_db_xact_commit(datname) as xact_commit,
+      pg_stat_get_db_xact_rollback(datname) as xact_rollback,
+      pg_stat_get_db_blks_read(datname) as blks_read,
+      pg_stat_get_db_blks_hit(datname) as blks_hit,
+      pg_stat_get_db_tup_returned(datname) as tup_returned,
+      pg_stat_get_db_tup_fetched(datname) as tup_fetched,
+      pg_stat_get_db_tup_inserted(datname) as tup_inserted,
+      pg_stat_get_db_tup_updated(datname) as tup_updated,
+      pg_stat_get_db_tup_deleted(datname) as tup_deleted
+    FROM pg_database
+    WHERE datname NOT IN ('template0', 'template1', 'postgres')
+  master: true
+  metrics:
+    - datname:
+        usage: "LABEL"
+        description: "Name of the database"
+    - size_bytes:
+        usage: "GAUGE"
+        description: "Disk space used by the database"
+    - numbackends:
+        usage: "GAUGE"
+        description: "Number of backends connected"
+    - xact_commit:
+        usage: "COUNTER"
+        description: "Number of committed transactions"
+    - xact_rollback:
+        usage: "COUNTER"
+        description: "Number of rolled back transactions"
+    - blks_read:
+        usage: "COUNTER"
+        description: "Number of disk blocks read"
+    - blks_hit:
+        usage: "COUNTER"
+        description: "Number of buffer hits"
+    - tup_returned:
+        usage: "COUNTER"
+        description: "Number of rows returned"
+    - tup_fetched:
+        usage: "COUNTER"
+        description: "Number of rows fetched"
+    - tup_inserted:
+        usage: "COUNTER"
+        description: "Number of rows inserted"
+    - tup_updated:
+        usage: "COUNTER"
+        description: "Number of rows updated"
+    - tup_deleted:
+        usage: "COUNTER"
+        description: "Number of rows deleted"
+
+pg_table_stats:
+  query: |
+    SELECT
+      schemaname,
+      relname,
+      n_live_tup,
+      n_dead_tup,
+      last_vacuum,
+      last_autovacuum,
+      last_analyze,
+      last_autoanalyze,
+      vacuum_count,
+      autovacuum_count,
+      analyze_count,
+      autoanalyze_count
+    FROM pg_stat_user_tables
+  master: true
+  metrics:
+    - schemaname:
+        usage: "LABEL"
+        description: "Schema name"
+    - relname:
+        usage: "LABEL"
+        description: "Table name"
+    - n_live_tup:
+        usage: "GAUGE"
+        description: "Estimated number of live rows"
+    - n_dead_tup:
+        usage: "GAUGE"
+        description: "Estimated number of dead rows"
+    - last_vacuum:
+        usage: "GAUGE"
+        description: "Last manual vacuum time"
+    - last_autovacuum:
+        usage: "GAUGE"
+        description: "Last autovacuum time"
+    - vacuum_count:
+        usage: "COUNTER"
+        description: "Number of manual vacuums"
+    - autovacuum_count:
+        usage: "COUNTER"
+        description: "Number of autovacuums"
+
+pg_index_stats:
+  query: |
+    SELECT
+      schemaname,
+      relname,
+      indexrelname,
+      idx_scan,
+      idx_tup_read,
+      idx_tup_fetch
+    FROM pg_stat_user_indexes
+  master: true
+  metrics:
+    - schemaname:
+        usage: "LABEL"
+        description: "Schema name"
+    - relname:
+        usage: "LABEL"
+        description: "Table name"
+    - indexrelname:
+        usage: "LABEL"
+        description: "Index name"
+    - idx_scan:
+        usage: "COUNTER"
+        description: "Number of index scans"
+    - idx_tup_read:
+        usage: "COUNTER"
+        description: "Number of index entries returned"
+    - idx_tup_fetch:
+        usage: "COUNTER"
+        description: "Number of live table rows fetched by index scans"
+
+pg_stat_activity:
+  query: |
+    SELECT
+      state,
+      count(*) as count
+    FROM pg_stat_activity
+    WHERE pid != pg_backend_pid()
+    GROUP BY state
+  master: true
+  metrics:
+    - state:
+        usage: "LABEL"
+        description: "Backend state"
+    - count:
+        usage: "GAUGE"
+        description: "Number of backends in this state"
+
+pg_replication:
+  query: |
+    SELECT
+      application_name,
+      client_addr,
+      state,
+      sync_state,
+      pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn) as lag_bytes
+    FROM pg_stat_replication
+  master: true
+  metrics:
+    - application_name:
+        usage: "LABEL"
+        description: "Replication application name"
+    - client_addr:
+        usage: "LABEL"
+        description: "Replication client address"
+    - state:
+        usage: "LABEL"
+        description: "Replication state"
+    - sync_state:
+        usage: "LABEL"
+        description: "Synchronous replication state"
+    - lag_bytes:
+        usage: "GAUGE"
+        description: "Replication lag in bytes"
+
+# Business metrics for trafego-pago
+pg_trafego_offers:
+  query: |
+    SELECT
+      status,
+      count(*) as count,
+      avg(price) as avg_price,
+      sum(price) as total_price
+    FROM offers
+    GROUP BY status
+  master: true
+  metrics:
+    - status:
+        usage: "LABEL"
+        description: "Offer status"
+    - count:
+        usage: "GAUGE"
+        description: "Number of offers"
+    - avg_price:
+        usage: "GAUGE"
+        description: "Average offer price"
+    - total_price:
+        usage: "GAUGE"
+        description: "Total offer price"
+
+pg_trafego_payments:
+  query: |
+    SELECT
+      channel,
+      status,
+      count(*) as count,
+      sum(net_amount) as total_amount
+    FROM payment_history
+    WHERE created_at >= NOW() - INTERVAL '24 hours'
+    GROUP BY channel, status
+  master: true
+  metrics:
+    - channel:
+        usage: "LABEL"
+        description: "Payment channel"
+    - status:
+        usage: "LABEL"
+        description: "Payment status"
+    - count:
+        usage: "GAUGE"
+        description: "Number of payments"
+    - total_amount:
+        usage: "GAUGE"
+        description: "Total payment amount"
+
+pg_trafego_conversations:
+  query: |
+    SELECT
+      channel,
+      recommendation_status,
+      count(*) as count
+    FROM conversations
+    WHERE created_at >= NOW() - INTERVAL '24 hours'
+    GROUP BY channel, recommendation_status
+  master: true
+  metrics:
+    - channel:
+        usage: "LABEL"
+        description: "Conversation channel"
+    - recommendation_status:
+        usage: "LABEL"
+        description: "Recommendation status"
+    - count:
+        usage: "GAUGE"
+        description: "Number of conversations"

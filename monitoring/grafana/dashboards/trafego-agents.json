@@ -1,0 +1,160 @@
+{
+  "dashboard": {
+    "title": "Tráfego Pago - Agentes Buyer Intent",
+    "tags": ["trafego", "agents", "buyer-intent", "x-twitter"],
+    "timezone": "America/Sao_Paulo",
+    "refresh": "30s",
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "panels": [
+      {
+        "title": "Total de Agentes",
+        "type": "stat",
+        "gridPos": {"x": 0, "y": 0, "w": 4, "h": 3},
+        "targets": [{"expr": "count(trafego_agents_total)", "legendFormat": "count"}]
+      },
+      {
+        "title": "Agentes Ativos",
+        "type": "stat",
+        "gridPos": {"x": 4, "y": 0, "w": 4, "h": 3},
+        "targets": [{"expr": "count(trafego_agents_total{status=\"active\"})", "legendFormat": "active"}]
+      },
+      {
+        "title": "Comandantes",
+        "type": "stat",
+        "gridPos": {"x": 8, "y": 0, "w": 4, "h": 3},
+        "targets": [{"expr": "count(trafego_agents_total{role=\"commander\"})", "legendFormat": "commander"}]
+      },
+      {
+        "title": "Sargentos",
+        "type": "stat",
+        "gridPos": {"x": 12, "y": 0, "w": 4, "h": 3},
+        "targets": [{"expr": "count(trafego_agents_total{role=\"sergeant\"})", "legendFormat": "sergeant"}]
+      },
+      {
+        "title": "Soldados",
+        "type": "stat",
+        "gridPos": {"x": 16, "y": 0, "w": 4, "h": 3},
+        "targets": [{"expr": "count(trafego_agents_total{role=\"soldier\"})", "legendFormat": "soldier"}]
+      },
+      {
+        "title": "Recomendações Pendentes",
+        "type": "stat",
+        "gridPos": {"x": 0, "y": 3, "w": 6, "h": 4},
+        "targets": [{"expr": "trafego_recommendations_pending", "legendFormat": "pending"}],
+        "fieldConfig": {
+          "defaults": {
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "yellow", "value": 10},
+                {"color": "red", "value": 50}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "title": "Recomendações Publicadas (7d)",
+        "type": "stat",
+        "gridPos": {"x": 6, "y": 3, "w": 6, "h": 4},
+        "targets": [{"expr": "sum(increase(trafego_recommendations_published_total[7d]))", "legendFormat": "published"}]
+      },
+      {
+        "title": "Intenções Detectadas X (7d)",
+        "type": "stat",
+        "gridPos": {"x": 12, "y": 3, "w": 6, "h": 4},
+        "targets": [{"expr": "sum(increase(trafego_x_intents_total[7d]))", "legendFormat": "count"}]
+      },
+      {
+        "title": "Respostas Publicadas no X (7d)",
+        "type": "stat",
+        "gridPos": {"x": 18, "y": 3, "w": 6, "h": 4},
+        "targets": [{"expr": "sum(increase(trafego_x_replies_total[7d]))", "legendFormat": "count"}]
+      },
+      {
+        "title": "Pipeline - Intenções por Hora",
+        "type": "graph",
+        "gridPos": {"x": 0, "y": 7, "w": 12, "h": 8},
+        "targets": [
+          {"expr": "rate(trafego_x_intents_total[1h])", "legendFormat": "Intents/hour"}
+        ]
+      },
+      {
+        "title": "Pipeline - Match Rate",
+        "type": "graph",
+        "gridPos": {"x": 12, "y": 7, "w": 12, "h": 8},
+        "targets": [
+          {"expr": "trafego_match_rate", "legendFormat": "Match Rate %"}
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100
+          }
+        }
+      },
+      {
+        "title": "Agentes por Especialidade",
+        "type": "piechart",
+        "gridPos": {"x": 0, "y": 15, "w": 8, "h": 8},
+        "targets": [{"expr": "sum by (specialty) (trafego_agents_total)"}]
+      },
+      {
+        "title": "Agentes por Status",
+        "type": "piechart",
+        "gridPos": {"x": 8, "y": 15, "w": 8, "h": 8},
+        "targets": [{"expr": "sum by (status) (trafego_agents_total)"}]
+      },
+      {
+        "title": "Top Produtos Recomendados",
+        "type": "table",
+        "gridPos": {"x": 16, "y": 15, "w": 8, "h": 8},
+        "targets": [{"expr": "topk(10, trafego_recommendations_by_offer)"}]
+      },
+      {
+        "title": "Recomendações por Status (24h)",
+        "type": "barchart",
+        "gridPos": {"x": 0, "y": 23, "w": 12, "h": 8},
+        "targets": [
+          {"expr": "sum by (recommendation_status) (increase(trafego_recommendations_status_changes_total[24h]))", "legendFormat": "{{recommendation_status}}"}
+        ]
+      },
+      {
+        "title": "Tempo de Resposta do Agente (p95)",
+        "type": "graph",
+        "gridPos": {"x": 12, "y": 23, "w": 12, "h": 8},
+        "targets": [
+          {"expr": "histogram_quantile(0.95, sum(rate(trafego_agent_response_duration_seconds_bucket[5m])) by (le, agent_id))", "legendFormat": "{{agent_id}}"}
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s"
+          }
+        }
+      },
+      {
+        "title": "Ofertas no Catálogo",
+        "type": "stat",
+        "gridPos": {"x": 0, "y": 31, "w": 6, "h": 4},
+        "targets": [{"expr": "trafego_active_offers", "legendFormat": "active"}]
+      },
+      {
+        "title": "Ofertas por Categoria",
+        "type": "piechart",
+        "gridPos": {"x": 6, "y": 31, "w": 10, "h": 8},
+        "targets": [{"expr": "sum by (category) (trafego_offers_by_category)"}]
+      },
+      {
+        "title": "Cliques por Oferta (7d)",
+        "type": "barchart",
+        "gridPos": {"x": 16, "y": 31, "w": 8, "h": 8},
+        "targets": [{"expr": "topk(10, sum by (offer_id) (increase(trafego_link_clicks_total[7d])))"}]
+      }
+    ]
+  }
+}
