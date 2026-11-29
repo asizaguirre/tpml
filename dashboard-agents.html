@@ -74,6 +74,15 @@
             --success: #22c55e;
             --warning: #f59e0b;
             --danger: #ef4444;
+            --primary-50: #f0f9ff;
+            --primary-100: #e0f2fe;
+            --primary-700: #0369a1;
+            --success-50: #f0fdf4;
+            --success-700: #15803d;
+            --warning-50: #fffbeb;
+            --warning-700: #b45309;
+            --danger-50: #fef2f2;
+            --danger-700: #b91c1c;
             --surface: #ffffff;
             --header-bg: #ffffff;
         }
@@ -90,6 +99,15 @@
                 --success: #4ade80;
                 --warning: #fbbf24;
                 --danger: #f87171;
+                --primary-50: #0c4a6e;
+                --primary-100: #075985;
+                --primary-700: #7dd3fc;
+                --success-50: #052e16;
+                --success-700: #4ade80;
+                --warning-50: #451a03;
+                --warning-700: #fbbf24;
+                --danger-50: #450a0a;
+                --danger-700: #f87171;
                 --surface: #1e293b;
                 --header-bg: #1e293b;
                 color-scheme: dark;
@@ -107,6 +125,15 @@
             --success: #4ade80;
             --warning: #fbbf24;
             --danger: #f87171;
+            --primary-50: #0c4a6e;
+            --primary-100: #075985;
+            --primary-700: #7dd3fc;
+            --success-50: #052e16;
+            --success-700: #4ade80;
+            --warning-50: #451a03;
+            --warning-700: #fbbf24;
+            --danger-50: #450a0a;
+            --danger-700: #f87171;
             --surface: #1e293b;
             --header-bg: #1e293b;
             color-scheme: dark;
@@ -280,12 +307,18 @@
         .badge-dynamic { background: var(--warning-50); color: var(--warning-700); }
         .badge-responded { background: var(--success-50); color: var(--success-700); }
         .badge-pending { background: var(--muted); color: var(--fg); }
+        .badge-success { background: var(--success-50); color: var(--success-700); }
+        .badge-warning { background: var(--warning-50); color: var(--warning-700); }
+        .badge-danger { background: var(--danger-50); color: var(--danger-700); }
 
         @media (prefers-color-scheme: dark) {
             .badge-catalog { background: rgba(14, 165, 233, 0.2); color: #7dd3fc; }
             .badge-dynamic { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
             .badge-responded { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
             .badge-pending { background: #475569; color: #f1f5f9; }
+            .badge-success { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+            .badge-warning { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+            .badge-danger { background: rgba(239, 68, 68, 0.2); color: #f87171; }
         }
 
         .theme-toggle {
@@ -314,6 +347,24 @@
 
         .btn-secondary:hover {
             background: var(--border);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            opacity: 0.9;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            opacity: 0.9;
         }
 
         .table-container {
@@ -1092,14 +1143,213 @@
                 </section>
 
                 <section id="configuration" class="page-section hidden">
-                    <div class="mb-6"><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Configuração do sistema</h3><p class="text-sm text-slate-500 mt-1">Agenda, descoberta e gestão da cadeia de comando. O painel operacional antigo fica acessível daqui.</p></div>
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <article class="stat-card rounded-xl p-5"><h4 class="font-display font-semibold mb-3">Agendamento</h4><p class="text-sm text-slate-500 mb-4">O sargento de catálogo revisa ofertas ativas periodicamente. A busca de intenções só executa quando o token do X está configurado. Nenhum agente publica respostas.</p><label for="scan-interval" class="text-sm font-medium">Intervalo de revisão (minutos)</label><input id="scan-interval" type="number" min="5" max="1440" value="15" class="btn-secondary block w-full mt-2 px-3 py-2 rounded-lg"><button id="save-scan-interval" class="btn-primary mt-3 px-4 py-2 rounded-lg text-sm">Salvar agenda</button><p id="interval-saved" class="text-xs text-slate-500 mt-2"></p></article>
-                        <article class="stat-card rounded-xl p-5"><h4 class="font-display font-semibold mb-3">Dashboard operacional anterior</h4><p class="text-sm text-slate-500 mb-4">A tela operacional também está disponível como item no menu lateral deste painel.</p><button type="button" class="btn-primary px-4 py-2 rounded-lg text-sm" onclick="switchSection('legacy-dashboard')">Abrir nesta tela</button></article>
+                    <div class="mb-6"><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Configuração do Sistema</h3><p class="text-sm text-slate-500 mt-1">Redes sociais, agendamento unificado, sincronização GitHub Pages, tracking de afiliado e gestão da cadeia de comando.</p></div>
+
+                    <!-- Social Networks Status -->
+                    <article class="stat-card rounded-xl p-5 mb-6">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h4 class="font-display font-semibold">Redes Sociais Conectadas</h4>
+                                <p class="text-sm text-slate-500 mt-1">Configure e monitore o status de conexão de cada rede. A descoberta de intenções e publicação ocorrem apenas nas redes com token válido e ativas.</p>
+                            </div>
+                            <button id="btn-refresh-networks" class="btn-secondary px-3 py-2 rounded-lg text-sm">
+                                <svg class="w-4 h-4 inline mr-1 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                Atualizar Status
+                            </button>
+                        </div>
+                        <div id="social-networks-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <!-- Populated by JS -->
+                        </div>
+                    </article>
+
+                    <!-- Unified Scheduling + GitHub Pages Sync -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                        <article class="stat-card rounded-xl p-5">
+                            <h4 class="font-display font-semibold mb-3 flex items-center gap-2">
+                                <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                Agendamento Unificado
+                            </h4>
+                            <p class="text-sm text-slate-500 mb-4">Define o intervalo de varredura para <strong>todas as redes sociais ativas</strong> (não apenas X). O sargento de catálogo revisa ofertas periodicamente. Nenhum agente publica respostas automaticamente — o comandante aprova.</p>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label for="scan-interval" class="text-sm font-medium block mb-1">Intervalo de varredura (minutos)</label>
+                                    <input id="scan-interval" type="number" min="5" max="1440" value="15" class="btn-secondary block w-full px-3 py-2 rounded-lg">
+                                    <p class="text-xs text-slate-500 mt-1">Aplica-se a: X (Twitter), Meta/Instagram, Threads, Bluesky, Telegram, TikTok (quando conectados e ativos)</p>
+                                </div>
+
+                                <div>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input id="scan-enabled" type="checkbox" checked class="w-4 h-4 rounded border-border text-primary-500 focus:ring-primary-500">
+                                        <span class="text-sm text-slate-700 dark:text-slate-300">Varredura automática habilitada</span>
+                                    </label>
+                                    <p class="text-xs text-slate-500 mt-1 ml-6">Quando desativado, apenas varreduras manuais funcionam</p>
+                                </div>
+
+                                <div>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input id="auto-publish-enabled" type="checkbox" class="w-4 h-4 rounded border-border text-primary-500 focus:ring-primary-500">
+                                        <span class="text-sm text-slate-700 dark:text-slate-300">Publicação automática (sem aprovação do comandante)</span>
+                                    </label>
+                                    <p class="text-xs text-danger-500 mt-1 ml-6"><strong>⚠️ Cuidado:</strong> Publica respostas no X/Meta/Threads/Bluesky sem revisão. Requer tokens com permissão de escrita.</p>
+                                </div>
+
+                                <button id="save-scan-interval" class="btn-primary px-4 py-2 rounded-lg text-sm w-full">Salvar Agendamento</button>
+                                <p id="interval-saved" class="text-xs text-slate-500 text-center"></p>
+                            </div>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5 border-l-4 border-emerald-500">
+                            <h4 class="font-display font-semibold mb-3 flex items-center gap-2">
+                                <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                                Sincronização GitHub Pages
+                            </h4>
+                            <p class="text-sm text-slate-500 mb-4">Atualiza o site <a href="https://asizaguirre.github.io/achoulevou-legal/" target="_blank" rel="noopener noreferrer" class="text-primary-600 underline">asizaguirre.github.io/achoulevou-legal</a> com os produtos atuais do catálogo verificado + ofertas ativas do banco. Remove produtos obsoletos automaticamente.</p>
+
+                            <div class="space-y-4">
+                                <div class="bg-emerald-50 dark:bg-emerald-900/20 rounded-lg p-3 border border-emerald-200 dark:border-emerald-800">
+                                    <div class="flex items-center justify-between">
+                                        <div>
+                                            <p class="font-medium text-emerald-800 dark:text-emerald-200">Última sincronização</p>
+                                            <p id="gh-pages-last-sync" class="text-sm text-emerald-600 dark:text-emerald-400 font-mono">Carregando...</p>
+                                        </div>
+                                        <span id="gh-pages-status" class="badge badge-pending text-sm px-2 py-1">Verificando...</span>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <label class="text-sm font-medium">Repositório</label>
+                                    <label class="text-sm font-medium">Branch</label>
+                                    <input id="gh-pages-repo" type="text" value="asizaguirre/achoulevou-legal" readonly class="btn-secondary block w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 cursor-not-allowed">
+                                    <input id="gh-pages-branch" type="text" value="gh-pages" readonly class="btn-secondary block w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 cursor-not-allowed">
+                                </div>
+
+                                <div class="flex items-center gap-2 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                                    <input id="gh-pages-include-dynamic" type="checkbox" class="w-4 h-4 rounded border-border text-emerald-500 focus:ring-emerald-500">
+                                    <label for="gh-pages-include-dynamic" class="text-sm text-slate-700 dark:text-slate-300 cursor-pointer">Incluir buscas dinâmicas recentes (não apenas catálogo verificado)</label>
+                                </div>
+
+                                <button id="btn-sync-github-pages" class="btn-primary px-4 py-2 rounded-lg text-sm w-full flex items-center justify-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                    <span>Sincronizar Agora</span>
+                                </button>
+
+                                <div id="gh-pages-progress" class="hidden">
+                                    <div class="progress-bar mb-2">
+                                        <div id="gh-pages-progress-fill" class="progress-fill bg-emerald-500" style="width: 0%"></div>
+                                    </div>
+                                    <p id="gh-pages-progress-message" class="text-sm text-slate-600 dark:text-slate-400 text-center">Iniciando sincronização...</p>
+                                </div>
+
+                                <p id="gh-pages-result" class="text-xs text-slate-500 text-center hidden"></p>
+                            </div>
+                        </article>
                     </div>
-                    <article class="stat-card rounded-xl p-5 mt-6"><h4 class="font-display font-semibold mb-2">Acessos do sistema</h4><p class="text-sm text-slate-500 mb-4">Atalhos para ferramentas locais. A disponibilidade depende dos respectivos serviços estarem ativos.</p><div class="flex flex-wrap gap-3 text-sm"><a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Grafana</a><a href="http://localhost:5678" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">n8n</a><a href="http://localhost:9090" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Prometheus</a><a href="/docs" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Documentação da API</a><button type="button" class="btn-secondary rounded-lg px-3 py-2" onclick="switchSection('logs')">Logs do dashboard</button><a href="http://localhost:8000/metrics" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Métricas da API</a></div></article>
-                    <article class="stat-card rounded-xl p-5 mt-6"><h4 class="font-display font-semibold mb-2">Reinicialização completa</h4><p class="text-sm text-slate-500 mb-3">Não há um indicador confiável que determine quando o sistema precisa ser reiniciado. Para reiniciar manualmente, execute <code class="rounded bg-slate-100 dark:bg-slate-800 px-1">./start_system.sh restart</code> no host. Esta página não reinicia containers.</p><p class="text-xs text-slate-500">A API não possui permissão para controlar o Docker do host.</p></article>
-                    <div class="stat-card rounded-xl p-5 mt-6"><div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h4 class="font-display font-semibold">Comandante e sargentos</h4><p class="text-xs text-slate-500 mt-1">Crie soldados sob um sargento para representar as funções delegadas. A descoberta e o matching reais são conduzidos pelos serviços configurados.</p></div></div><div id="agent-management-list" class="space-y-3"></div></div>
+
+                    <!-- Affiliate Tracking Configuration -->
+                    <article class="stat-card rounded-xl p-5 mb-6 border-l-4 border-yellow-500">
+                        <h4 class="font-display font-semibold mb-3 flex items-center gap-2">
+                            <svg class="w-5 h-5 text-yellow-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+                            Configuração de Afiliado (Mercado Livre)
+                        </h4>
+                        <p class="text-sm text-slate-500 mb-4">Parâmetros de tracking usados em <strong>todos os links afiliados</strong> gerados pelo sistema (catálogo verificado + buscas dinâmicas). Formato: <code class="rounded bg-slate-100 dark:bg-slate-800 px-1">?matt_tool=XXX&matt_word=YYY</code></p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label for="affiliate-matt-tool" class="text-sm font-medium block mb-1">matt_tool (ID do afiliado)</label>
+                                <input id="affiliate-matt-tool" type="text" value="88001558" class="btn-secondary block w-full px-3 py-2 rounded-lg font-mono" placeholder="Ex: 88001558">
+                                <p class="text-xs text-slate-500 mt-1">Seu ID de afiliado no programa Mercado Livre</p>
+                            </div>
+                            <div>
+                                <label for="affiliate-matt-word" class="text-sm font-medium block mb-1">matt_word (palavra de tracking)</label>
+                                <input id="affiliate-matt-word" type="text" value="alaizaguirre" class="btn-secondary block w-full px-3 py-2 rounded-lg font-mono" placeholder="Ex: alaizaguirre">
+                                <p class="text-xs text-slate-500 mt-1">Identificador único para rastrear suas vendas</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800 mb-4">
+                            <input id="affiliate-apply-to-all" type="checkbox" checked class="w-4 h-4 rounded border-border text-yellow-600 focus:ring-yellow-500">
+                            <label for="affiliate-apply-to-all" class="text-sm text-slate-700 dark:text-slate-300 cursor-pointer">Aplicar a <strong>todas as redes sociais</strong> (X, Meta, Threads, Bluesky, Telegram, TikTok)</label>
+                        </div>
+
+                        <div class="flex gap-3">
+                            <button id="btn-save-affiliate" class="btn-primary px-4 py-2 rounded-lg text-sm">Salvar Tracking</button>
+                            <button id="btn-test-affiliate" class="btn-secondary px-4 py-2 rounded-lg text-sm">Testar Link</button>
+                        </div>
+                        <p id="affiliate-saved" class="text-xs text-slate-500 mt-2"></p>
+                    </article>
+
+                    <!-- System Access -->
+                    <article class="stat-card rounded-xl p-5 mb-6">
+                        <h4 class="font-display font-semibold mb-2">Acessos do Sistema (Local)</h4>
+                        <p class="text-sm text-slate-500 mb-4">Atalhos para ferramentas locais. A disponibilidade depende dos respectivos serviços estarem ativos.</p>
+                        <div class="flex flex-wrap gap-3 text-sm">
+                            <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                Grafana
+                            </a>
+                            <a href="http://localhost:5678" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                                n8n
+                            </a>
+                            <a href="http://localhost:9090" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                Prometheus
+                            </a>
+                            <a href="http://localhost:3100" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10M9 3v14M14 7v10M19 11v6"/></svg>
+                                Loki (Logs)
+                            </a>
+                            <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                Documentação da API
+                            </a>
+                            <button type="button" class="btn-secondary rounded-lg px-3 py-2 flex items-center gap-2" onclick="switchSection('logs')">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                                Logs do Dashboard
+                            </button>
+                            <a href="http://localhost:8000/metrics" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                Métricas da API
+                            </a>
+                        </div>
+                    </article>
+
+                    <!-- System Restart -->
+                    <article class="stat-card rounded-xl p-5 mb-6" id="restart-section">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                            <div>
+                                <h4 class="font-display font-semibold">Reinicialização Completa do Sistema</h4>
+                                <p class="text-sm text-slate-500 mt-1">Reinicia todos os containers Docker (FastAPI, n8n, ML Fetcher, Organic Worker, Postgres, Redis, Prometheus, Grafana, Loki, Promtail).</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="restart-status" class="badge badge-pending text-sm px-3 py-1">Sistema Operacional</span>
+                                <button id="btn-system-restart" class="btn-danger px-4 py-2 rounded-lg text-sm font-medium" onclick="requestSystemRestart()">
+                                    <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                    Reiniciar Tudo
+                                </button>
+                            </div>
+                        </div>
+                        <div id="restart-progress" class="hidden">
+                            <div class="progress-bar mb-2">
+                                <div id="restart-progress-fill" class="progress-fill bg-warning-500" style="width: 0%"></div>
+                            </div>
+                            <p id="restart-message" class="text-sm text-slate-600 dark:text-slate-400">Iniciando reinicialização...</p>
+                            <div id="restart-logs" class="mt-2 p-3 bg-slate-100 dark:bg-slate-800 rounded-lg font-mono text-xs max-h-40 overflow-y-auto"></div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-3">A API solicita o restart via n8n workflow. O dashboard-agents deve ser reiniciado manualmente após o sistema subir (recarregue a página).</p>
+                    </article>
+
+                    <!-- Commander & Sergeants -->
+                    <div class="stat-card rounded-xl p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h4 class="font-display font-semibold">Comandante e Sargentos</h4>
+                                <p class="text-xs text-slate-500 mt-1">Crie soldados sob um sargento para representar as funções delegadas. A descoberta e o matching reais são conduzidos pelos serviços configurados.</p>
+                            </div>
+                        </div>
+                        <div id="agent-management-list" class="space-y-3"></div>
+                    </div>
                 </section>
 
                 <!-- Settings Section -->
@@ -1480,6 +1730,10 @@
             document.getElementById('history-status').addEventListener('change', (event) => loadHistory(event.target.value));
             document.getElementById('btn-create-agent').addEventListener('click', createAgentPrompt);
             document.getElementById('save-scan-interval').addEventListener('click', saveAgentSettings);
+            document.getElementById('btn-refresh-networks').addEventListener('click', loadSocialNetworks);
+            document.getElementById('btn-save-affiliate').addEventListener('click', saveAffiliateConfig);
+            document.getElementById('btn-test-affiliate').addEventListener('click', testAffiliateLink);
+            document.getElementById('btn-sync-github-pages').addEventListener('click', syncGitHubPages);
 
             document.getElementById('buyer-filter').addEventListener('change', (event) => {
                 loadHistory(event.target.value === 'all' ? 'pending' : event.target.value);
@@ -1529,7 +1783,7 @@
 
         async function loadInitialData() {
             try {
-                await Promise.all([loadStats(), loadBuyerData(false), loadMatcherData(), loadHistory('pending')]);
+                await Promise.all([loadStats(), loadBuyerData(false), loadMatcherData(), loadHistory('pending'), loadSocialNetworks()]);
                 state.apiAvailable = true;
                 setText('buyer-status-text', 'Conectado');
             } catch (error) {
@@ -1597,24 +1851,312 @@
         async function loadAgentSettings() {
             try {
                 const settings = await apiRequest('/v1/agents/settings');
-                document.getElementById('scan-interval').value = settings.scan_interval_minutes;
-                document.getElementById('interval-saved').textContent = settings.x_token_configured
-                    ? 'X conectado; descoberta agendada. Publicação manual.'
-                    : 'X sem token; descoberta automática pausada. Publicação manual.';
+                document.getElementById('scan-interval').value = settings.scan_interval_minutes || 15;
+                document.getElementById('scan-enabled').checked = settings.scan_enabled !== false;
+                document.getElementById('auto-publish-enabled').checked = settings.auto_publish_enabled === true;
+
+                const connectedNetworks = settings.connected_networks || [];
+                const networkText = connectedNetworks.length > 0
+                    ? connectedNetworks.join(', ')
+                    : 'Nenhuma rede conectada';
+                document.getElementById('interval-saved').textContent =
+                    `Redes ativas: ${networkText} · Intervalo: ${settings.scan_interval_minutes || 15}min · ${settings.scan_enabled !== false ? 'Agendado' : 'Pausado'} · ${settings.auto_publish_enabled ? 'Auto-pub ON' : 'Manual'}`;
             } catch (error) {
                 document.getElementById('interval-saved').textContent = `API indisponível: ${error.message}`;
+            }
+
+            // Load affiliate config
+            try {
+                const affiliate = await apiRequest('/v1/affiliate/config');
+                document.getElementById('affiliate-matt-tool').value = affiliate.matt_tool || '88001558';
+                document.getElementById('affiliate-matt-word').value = affiliate.matt_word || 'alaizaguirre';
+                document.getElementById('affiliate-apply-to-all').checked = affiliate.apply_to_all_networks !== false;
+            } catch (error) {
+                // Use defaults
             }
         }
 
         async function saveAgentSettings() {
             const minutes = Number(document.getElementById('scan-interval').value);
+            const enabled = document.getElementById('scan-enabled').checked;
+            const autoPublish = document.getElementById('auto-publish-enabled').checked;
             try {
                 await apiRequest('/v1/agents/settings', {
-                    method: 'PUT', body: JSON.stringify({ scan_interval_minutes: minutes }),
+                    method: 'PUT', body: JSON.stringify({
+                        scan_interval_minutes: minutes,
+                        scan_enabled: enabled,
+                        auto_publish_enabled: autoPublish
+                    }),
                 });
-                document.getElementById('interval-saved').textContent = 'Agenda salva; o serviço agendado já foi atualizado.';
+                document.getElementById('interval-saved').textContent = 'Agenda salva; o serviço agendado já foi atualizado para todas as redes ativas.';
             } catch (error) {
                 document.getElementById('interval-saved').textContent = error.message;
+            }
+        }
+
+        // ==================== SOCIAL NETWORKS ====================
+        async function loadSocialNetworks() {
+            const grid = document.getElementById('social-networks-grid');
+            const btn = document.getElementById('btn-refresh-networks');
+            const isManualRefresh = !!btn && !btn.disabled;
+
+            if (isManualRefresh && btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<svg class="w-4 h-4 inline mr-1 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>Atualizando...';
+            }
+
+            try {
+                const data = await apiRequest('/v1/social/networks/status');
+                state.data.socialNetworks = data.networks || [];
+                renderSocialNetworks();
+            } catch (error) {
+                if (grid) grid.innerHTML = `<div class="col-span-full text-center text-slate-500 py-8">Erro ao carregar: ${escapeHtml(error.message)}</div>`;
+            } finally {
+                if (isManualRefresh && btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>Atualizar Status';
+                }
+            }
+        }
+
+        function renderSocialNetworks() {
+            const grid = document.getElementById('social-networks-grid');
+            const networks = state.data.socialNetworks || [];
+
+            const networkIcons = {
+                x: { svg: '<svg class="w-5 h-5 text-black" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.69L1.244 2.25h8.08l3.233 4.285 8.51-11.24z"/></svg>', color: 'primary' },
+                meta: { svg: '<svg class="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>', color: 'blue' },
+                threads: { svg: '<svg class="w-5 h-5 text-slate-700" fill="currentColor" viewBox="0 0 24 24"><path d="M21.5 4.5a16 16 0 00-30 0 16 16 0 0030 0zm-1.5 3a13 13 0 01-24.5 0 13 13 0 0124.5 0zm-1.5 3a10 10 0 00-19 0 10 10 0 0019 0z"/></svg>', color: 'slate' },
+                bluesky: { svg: '<svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12.5 2C6.8 2 2.5 6.3 2.5 12s4.3 10 10 10 10-4.3 10-10S18.2 2 12.5 2zm0 1.5c4.7 0 8.5 3.8 8.5 8.5S17.2 22 12.5 22 4 18.2 4 12 7.8 3.5 12.5 3.5z"/></svg>', color: 'blue' },
+                telegram: { svg: '<svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.355-.67.43-1.017.232-1.292-.736-2.017-1.997-2.017-3.632 0-3.312 2.686-6 6-6 1.008 0 1.947.227 2.788.62.19-.443.547-.788 1.029-1.074-.897-.968-2.312-1.177-3.799-1.177-3.714 0-6.306 2.945-6.306 6.571 0 1.584.424 2.732 1.046 3.617-.372.076-.757.113-1.15.113-1.395 0-2.523-.456-3.338-1.254-.117.178-.18.364-.18.561 0 1.671.747 2.734 1.977 3.246-.846.024-1.587-.372-2.164-.923v.07c0 3.164 2.562 5.745 5.896 5.745 3.198 0 5.853-2.388 5.853-5.714 0-.462-.052-.9-.143-1.293.537-.368 1.014-.92 1.338-1.581z"/></svg>', color: 'blue' },
+                tiktok: { svg: '<svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12.5 1.5c5.7 0 10.5 4.8 10.5 10.5S18.2 22.5 12.5 22.5 2 17.7 2 12 6.8 1.5 12.5 1.5zm0 1.5c-5 0-9 4-9 9s4 9 9 9 9-4 9-9-4-9-9-9zm2.4 14.2c-.7 2.2-2.5 3.4-4.4 2.8-1.2-.3-2.2-1.2-2.4-2.3-.1-.6 1.1-2.5 2-2.6 1.6-.2 4.3.3 4.8 3.1z"/></svg>', color: 'black' },
+            };
+
+            const networkNames = {
+                x: 'X (Twitter)',
+                meta: 'Meta (Facebook/Instagram)',
+                threads: 'Threads',
+                bluesky: 'Bluesky',
+                telegram: 'Telegram',
+                tiktok: 'TikTok',
+            };
+
+            const networkDescriptions = {
+                x: 'API v2 Recent Search + OAuth 2.0',
+                meta: 'Graph API + Instagram Basic Display',
+                threads: 'Threads API (Meta)',
+                bluesky: 'AT Protocol + OAuth',
+                telegram: 'Bot API + Webhooks',
+                tiktok: 'TikTok for Business API',
+            };
+
+            if (networks.length === 0) {
+                // Show all possible networks as disconnected
+                const allNetworks = ['x', 'meta', 'threads', 'bluesky', 'telegram', 'tiktok'];
+                grid.innerHTML = allNetworks.map(key => {
+                    const icon = networkIcons[key];
+                    return `
+                    <article class="stat-card rounded-xl p-4 border border-border">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-lg bg-${icon.color}-100 dark:bg-${icon.color}-900/30 flex items-center justify-center">
+                                ${icon.svg}
+                            </div>
+                            <div class="flex-1">
+                                <h5 class="font-semibold text-slate-900 dark:text-slate-100">${networkNames[key]}</h5>
+                                <p class="text-xs text-slate-500">${networkDescriptions[key]}</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="status-dot status-paused"></span>
+                                <span class="text-sm font-medium text-slate-500">Desconectado</span>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-3 border-t border-border flex items-center gap-2">
+                            <span class="badge badge-pending text-xs">Sem token configurado</span>
+                            <a href="#" class="text-xs text-primary-600 hover:underline" onclick="event.preventDefault(); showToast('Configure no arquivo .env ou via n8n'); return false;">Configurar</a>
+                        </div>
+                    </article>
+                    `;
+                }).join('');
+                return;
+            }
+
+            grid.innerHTML = networks.map(net => {
+                const icon = networkIcons[net.id] || networkIcons.x;
+                const isConnected = net.connected && net.token_valid;
+                const statusClass = isConnected ? 'status-active' : (net.connected ? 'status-warning' : 'status-paused');
+                const statusText = isConnected ? 'Conectado' : (net.connected ? 'Token inválido' : 'Desconectado');
+                const statusBadge = isConnected ? 'badge-success' : (net.connected ? 'badge-warning' : 'badge-pending');
+
+                let detailsHtml = '';
+                if (isConnected) {
+                    detailsHtml = `
+                        <div class="text-xs text-slate-500 space-y-1">
+                            ${net.scopes ? `<span>Escopos: ${net.scopes.join(', ')}</span>` : ''}
+                            ${net.last_used ? `<span>Último uso: ${formatRelativeTime(net.last_used)}</span>` : ''}
+                            ${net.rate_limit_remaining !== undefined ? `<span>Rate limit: ${net.rate_limit_remaining}/${net.rate_limit_limit}</span>` : ''}
+                        </div>
+                    `;
+                } else if (net.connected && !net.token_valid) {
+                    detailsHtml = `<p class="text-xs text-danger-500">Token expirado ou inválido. Renove nas configurações da plataforma.</p>`;
+                } else {
+                    detailsHtml = `<a href="#" class="text-xs text-primary-600 hover:underline" onclick="event.preventDefault(); showToast('Configure no arquivo .env ou via n8n'); return false;">Configurar token para ativar</a>`;
+                }
+
+                return `
+                <article class="stat-card rounded-xl p-4 border border-border ${isConnected ? 'border-l-4 border-success-500' : ''}">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-lg bg-${icon.color}-100 dark:bg-${icon.color}-900/30 flex items-center justify-center">
+                            ${icon.svg}
+                        </div>
+                        <div class="flex-1">
+                            <h5 class="font-semibold text-slate-900 dark:text-slate-100">${networkNames[net.id] || net.name}</h5>
+                            <p class="text-xs text-slate-500">${networkDescriptions[net.id] || net.description}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="status-dot ${statusClass}"></span>
+                            <span class="text-sm font-medium ${isConnected ? 'text-success-600' : (net.connected ? 'text-warning-600' : 'text-slate-500')}">${statusText}</span>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-3 border-t border-border">
+                        ${detailsHtml}
+                    </div>
+                </article>
+                `;
+            }).join('');
+        }
+
+        // ==================== AFFILIATE CONFIG ====================
+        async function saveAffiliateConfig() {
+            const matt_tool = document.getElementById('affiliate-matt-tool').value.trim();
+            const matt_word = document.getElementById('affiliate-matt-word').value.trim();
+            const applyToAll = document.getElementById('affiliate-apply-to-all').checked;
+
+            if (!matt_tool || !matt_word) {
+                showToast('Preencha matt_tool e matt_word', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('btn-save-affiliate');
+            btn.disabled = true;
+            btn.textContent = ' Salvando...';
+
+            try {
+                await apiRequest('/v1/affiliate/config', {
+                    method: 'PUT',
+                    body: JSON.stringify({ matt_tool, matt_word, apply_to_all_networks: applyToAll }),
+                });
+                document.getElementById('affiliate-saved').textContent = 'Tracking salvo e aplicado a todas as redes ativas.';
+                document.getElementById('affiliate-saved').className = 'text-xs text-success-600 mt-2';
+                showToast('Configuração de afiliado salva');
+            } catch (error) {
+                document.getElementById('affiliate-saved').textContent = `Erro: ${error.message}`;
+                document.getElementById('affiliate-saved').className = 'text-xs text-danger-600 mt-2';
+                showToast('Erro ao salvar: ' + error.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Salvar Tracking';
+            }
+        }
+
+        async function testAffiliateLink() {
+            const matt_tool = document.getElementById('affiliate-matt-tool').value.trim();
+            const matt_word = document.getElementById('affiliate-matt-word').value.trim();
+
+            if (!matt_tool || !matt_word) {
+                showToast('Preencha matt_tool e matt_word primeiro', 'error');
+                return;
+            }
+
+            const testUrl = `https://meli.la/test?matt_tool=${encodeURIComponent(matt_tool)}&matt_word=${encodeURIComponent(matt_word)}`;
+
+            try {
+                const result = await apiRequest('/v1/affiliate/test', {
+                    method: 'POST',
+                    body: JSON.stringify({ test_url: testUrl }),
+                });
+                if (result.valid) {
+                    showToast('Link de afiliado válido! Redireciona corretamente.');
+                    window.open(testUrl, '_blank', 'noopener,noreferrer');
+                } else {
+                    showToast('Link pode ter problemas: ' + (result.message || 'Verifique os parâmetros'), 'warning');
+                }
+            } catch (error) {
+                // Fallback: just open the URL
+                window.open(testUrl, '_blank', 'noopener,noreferrer');
+                showToast('Teste manual: abra o link e verifique se redireciona para o produto no ML');
+            }
+        }
+
+        // ==================== GITHUB PAGES SYNC ====================
+        async function loadGitHubPagesStatus() {
+            try {
+                const data = await apiRequest('/v1/github-pages/status');
+                document.getElementById('gh-pages-last-sync').textContent = data.last_sync ? formatRelativeTime(data.last_sync) : 'Nunca sincronizado';
+                document.getElementById('gh-pages-status').textContent = data.status || 'Desconhecido';
+                document.getElementById('gh-pages-status').className = `badge ${data.status === 'success' ? 'badge-success' : data.status === 'pending' ? 'badge-warning' : 'badge-danger'} text-sm px-2 py-1`;
+            } catch (error) {
+                document.getElementById('gh-pages-last-sync').textContent = 'Erro ao carregar';
+                document.getElementById('gh-pages-status').textContent = 'Indisponível';
+                document.getElementById('gh-pages-status').className = 'badge badge-pending text-sm px-2 py-1';
+            }
+        }
+
+        async function syncGitHubPages() {
+            const btn = document.getElementById('btn-sync-github-pages');
+            const progress = document.getElementById('gh-pages-progress');
+            const progressFill = document.getElementById('gh-pages-progress-fill');
+            const message = document.getElementById('gh-pages-progress-message');
+            const result = document.getElementById('gh-pages-result');
+            const includeDynamic = document.getElementById('gh-pages-include-dynamic').checked;
+
+            btn.disabled = true;
+            btn.innerHTML = '<svg class="w-4 h-4 inline mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>Sincronizando...';
+            progress.classList.remove('hidden');
+            result.classList.add('hidden');
+            progressFill.style.width = '0%';
+            message.textContent = 'Iniciando sincronização...';
+
+            const steps = [
+                { label: 'Buscando catálogo verificado + ofertas ativas...', progress: 20 },
+                { label: 'Gerando index.html com produtos atuais...', progress: 40 },
+                { label: 'Enviando para GitHub API (asizaguirre/achoulevou-legal)...', progress: 70 },
+                { label: 'Aguardando deploy do GitHub Pages...', progress: 90 },
+                { label: 'Sincronização concluída!', progress: 100 }
+            ];
+
+            try {
+                for (const step of steps) {
+                    message.textContent = step.label;
+                    progressFill.style.width = step.progress + '%';
+                    await new Promise(r => setTimeout(r, step.progress < 70 ? 800 : 2000));
+                }
+
+                const response = await apiRequest('/v1/github-pages/sync', {
+                    method: 'POST',
+                    body: JSON.stringify({ include_dynamic: includeDynamic }),
+                });
+
+                message.textContent = 'Sincronização concluída com sucesso!';
+                progressFill.style.width = '100%';
+
+                result.classList.remove('hidden');
+                result.className = 'text-xs text-success-600 text-center';
+                result.textContent = `✅ ${response.message || 'Site atualizado'} • ${response.products_count || 0} produtos • ${response.url || 'https://asizaguirre.github.io/achoulevou-legal/'}`;
+
+                showToast('GitHub Pages sincronizado com sucesso!');
+                loadGitHubPagesStatus();
+            } catch (error) {
+                message.textContent = 'Erro na sincronização';
+                progressFill.style.width = '100%';
+                progressFill.className = 'progress-fill bg-danger-500';
+
+                result.classList.remove('hidden');
+                result.className = 'text-xs text-danger-600 text-center';
+                result.textContent = `❌ Erro: ${error.message}`;
+                showToast('Erro na sincronização: ' + error.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg><span>Sincronizar Agora</span>';
             }
         }
 
@@ -1940,7 +2482,7 @@
                 case 'pipeline': break; // Static
                 case 'logs': renderLogs(); break;
                 case 'recommendation-history': loadHistory(document.getElementById('history-status').value); break;
-                case 'configuration': loadAgents(); loadAgentSettings(); break;
+                case 'configuration': loadAgents(); loadAgentSettings(); loadSocialNetworks(); loadGitHubPagesStatus(); break;
                 case 'settings': break; // Static content
                 case 'legacy-dashboard': break;
             }
