@@ -6,7 +6,6 @@ e faz push automático para o repositório GitHub Pages (asizaguirre/achoulevou-
 """
 
 import base64
-import html
 import json
 import os
 import subprocess
@@ -18,67 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 from social_publisher import load_full_catalog  # noqa: E402
-
-
-def render_catalog_html(products: list) -> str:
-    cards = []
-    for p in products:
-        title = html.escape(p.get("title", "Oferta Mercado Livre"))
-        url = html.escape(p.get("url", "#"))
-        img = html.escape(p.get("image_url") or "")
-        price = p.get("price")
-        price_str = f"R$ {price}" if price and not str(price).startswith("R$") else (str(price) if price else "Ver preço no ML")
-        img_tag = f'<img src="{img}" alt="{title}" loading="lazy" class="w-full h-48 object-contain bg-white rounded-lg p-2">' if img else ""
-        cards.append(
-            f"""<article class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between">
-  <div>
-    {img_tag}
-    <h2 class="text-sm font-semibold text-slate-800 mt-3 line-clamp-3">{title}</h2>
-  </div>
-  <div class="mt-4">
-    <p class="text-lg font-bold text-emerald-600">{html.escape(price_str)}</p>
-    <a href="{url}" target="_blank" rel="noopener noreferrer"
-       class="mt-2 block text-center bg-amber-400 hover:bg-amber-500 text-slate-900 font-semibold py-2 px-3 rounded-lg text-sm">
-       Ver Oferta no Mercado Livre
-    </a>
-  </div>
-</article>"""
-        )
-
-    now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
-    return f"""<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Achou Levou Ofertas — Catálogo Afiliado Mercado Livre</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
-  <header class="bg-slate-900 text-white py-6 px-4">
-    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold">Achou Levou Ofertas</h1>
-        <p class="text-sm text-slate-300">Curadoria automática de ofertas verificadas no Mercado Livre ({len(products)} produtos)</p>
-      </div>
-      <div class="text-xs text-slate-300 flex gap-4">
-        <a href="termos-de-servico.html" class="underline hover:text-white">Termos de Serviço</a>
-        <a href="politica-de-privacidade.html" class="underline hover:text-white">Política de Privacidade</a>
-      </div>
-    </div>
-  </header>
-  <main class="max-w-6xl mx-auto px-4 py-8 flex-1 w-full">
-    <p class="text-xs text-slate-500 mb-4">Atualizado em: {now_str} | Afiliado oficial: <code>ala_izaguirre</code></p>
-    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-      {"".join(cards)}
-    </div>
-  </main>
-  <footer class="bg-slate-100 border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500">
-    Achou Levou Ofertas &bull; <a href="termos-de-servico.html" class="underline">Termos de Serviço</a> &bull;
-    <a href="politica-de-privacidade.html" class="underline">Política de Privacidade</a>
-  </footer>
-</body>
-</html>"""
+from public_catalog import render_catalog_html  # noqa: E402
 
 
 TIKTOK_CALLBACK_HTML = """<!DOCTYPE html>

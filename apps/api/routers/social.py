@@ -16,6 +16,7 @@ from social_publisher import (
     run_multi_social_automation,
     scan_bluesky_buyer_intents,
 )
+from public_catalog import sync_public_catalog
 
 router = APIRouter(prefix="/v1/social", tags=["social"])
 
@@ -115,64 +116,18 @@ async def run_automation(
 
 @router.post("/github-pages/sync")
 async def sync_github_pages_catalog():
-    """Generate public catalog HTML from real_catalog.json and push to GitHub Pages."""
-    import base64
-    import html as html_lib
-    import os
-    from datetime import datetime
+    """Generate the public catalog HTML and push it to GitHub Pages."""
     import httpx
 
-    token = os.getenv("GITHUB_TOKEN", "").strip()
-    if not token:
-        raise HTTPException(status_code=400, detail="GITHUB_TOKEN não configurado no .env")
-
-    products = load_full_catalog()
-    cards = []
-    for p in products:
-        title = html_lib.escape(p.get("title", "Oferta Mercado Livre"))
-        url = html_lib.escape(p.get("url", "#"))
-        img = html_lib.escape(p.get("image_url") or "")
-        price = p.get("price")
-        price_str = f"R$ {price}" if price and not str(price).startswith("R$") else (str(price) if price else "Ver preço no ML")
-        img_tag = f'<img src="{img}" alt="{title}" loading="lazy" class="w-full h-48 object-contain bg-white rounded-lg p-2">' if img else ""
-        cards.append(
-            f'<article class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between">'
-            f'<div>{img_tag}<h2 class="text-sm font-semibold text-slate-800 mt-3">{title}</h2></div>'
-            f'<div class="mt-4"><p class="text-lg font-bold text-emerald-600">{html_lib.escape(price_str)}</p>'
-            f'<a href="{url}" target="_blank" rel="noopener noreferrer" class="mt-2 block text-center bg-amber-400 hover:bg-amber-500 text-slate-900 font-semibold py-2 px-3 rounded-lg text-sm">Ver Oferta no Mercado Livre</a></div></article>'
-        )
-
-    now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
-    index_html = (
-        f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<title>Achou Levou Ofertas — Catálogo Afiliado Mercado Livre</title><script src="https://cdn.tailwindcss.com"></script></head>'
-        f'<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">'
-        f'<header class="bg-slate-900 text-white py-6 px-4"><div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4">'
-        f'<div><h1 class="text-2xl font-bold">Achou Levou Ofertas</h1><p class="text-sm text-slate-300">Ofertas verificadas no Mercado Livre ({len(products)} produtos)</p></div>'
-        f'<div class="text-xs text-slate-300 flex gap-4"><a href="termos-de-servico.html" class="underline">Termos de Serviço</a>'
-        f'<a href="politica-de-privacidade.html" class="underline">Política de Privacidade</a></div></div></header>'
-        f'<main class="max-w-6xl mx-auto px-4 py-8 flex-1 w-full"><p class="text-xs text-slate-500 mb-4">Atualizado em: {now_str} | Afiliado: <code>ala_izaguirre</code></p>'
-        f'<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">{"".join(cards)}</div></main></body></html>'
-    )
-
-    repo = "asizaguirre/achoulevou-legal"
-    api_url = f"https://api.github.com/repos/{repo}/contents/index.html"
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "achoulevou-sync"}
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        cur = await client.get(api_url, headers=headers)
-        sha = cur.json().get("sha") if cur.status_code == 200 else None
-        payload = {
-            "message": f"Sync {len(products)} ML products ({now_str})",
-            "content": base64.b64encode(index_html.encode("utf-8")).decode("ascii"),
-            "branch": "main",
-        }
-        if sha:
-            payload["sha"] = sha
-        res = await client.put(api_url, json=payload, headers=headers)
-        if res.status_code not in (200, 201):
-            raise HTTPException(status_code=res.status_code, detail=res.text)
-
-    return {"success": True, "products_published": len(products), "url": "https://asizaguirre.github.io/achoulevou-legal/"}
+    try:
+        return await sync_public_catalog()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"GitHub Pages sync failed with HTTP {exc.response.status_code}",
+        ) from exc
 
 
 @router.get("/tiktok/auth-url")

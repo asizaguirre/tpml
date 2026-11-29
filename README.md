@@ -16,6 +16,8 @@ cp .env.example .env
 
 Preencha os segredos e senhas fortes no `.env` antes de iniciar. Nunca versione `.env`, tokens, arquivos de configuração local ou dados de clientes. Configure as credenciais externas apenas nos provedores necessários. O arquivo `data/mercadolivre/affiliate_config.json` é estado local e não é fornecido no repositório.
 
+Para publicar o catálogo de afiliados, configure `GITHUB_TOKEN` no ambiente da API com permissão de escrita de conteúdo no repositório `asizaguirre/achoulevou-legal`. A página pública é atualizada automaticamente quando ofertas são criadas, atualizadas ou desativadas pela API, e quando links são importados no catálogo. Alterações em lote são agrupadas antes da publicação. O token deve permanecer somente no `.env`/ambiente de execução e nunca ser versionado.
+
 ## Iniciar
 
 ```bash

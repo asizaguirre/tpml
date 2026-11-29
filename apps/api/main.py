@@ -711,6 +711,10 @@ async def upsert_offer(
     db.commit()
     db.refresh(existing)
 
+    from public_catalog import schedule_public_catalog_sync
+
+    schedule_public_catalog_sync()
+
     ACTIVE_OFFERS.set(db.query(Offer).filter(Offer.status == "active").count())
 
     # Update offers by category
@@ -2616,6 +2620,10 @@ async def import_affiliate_links(
             json.dump(current_catalog, f, indent=2, ensure_ascii=False)
     except Exception as e:
         logger.warning(f"Erro ao salvar arquivo {catalog_file}: {e}")
+
+    from public_catalog import schedule_public_catalog_sync
+
+    schedule_public_catalog_sync()
 
     record_event(
         event_type="recommendation",
