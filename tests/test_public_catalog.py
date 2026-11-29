@@ -11,14 +11,14 @@ def test_catalog_has_mercado_livre_sort_options_and_preserves_relevance_order():
         [
             {
                 "title": "Oferta mais cara",
-                "url": "https://example.com/1",
-                "image_url": "https://example.com/1.jpg",
+                "url": "https://www.mercadolivre.com.br/p/MLB111111111",
+                "image_url": "https://http2.mlstatic.com/D_NQ_NP_1-MLB111111111_202611-P.webp",
                 "price": 199.9,
             },
             {
                 "title": "Oferta mais barata",
-                "url": "https://example.com/2",
-                "image_url": "https://example.com/2.jpg",
+                "url": "https://www.mercadolivre.com.br/p/MLB222222222",
+                "image_url": "https://http2.mlstatic.com/D_NQ_NP_1-MLB222222222_202611-P.webp",
                 "price": 29.9,
             },
         ]
@@ -38,8 +38,8 @@ def test_catalog_escapes_product_content_and_formats_prices():
         [
             {
                 "title": '<Produto "especial">',
-                "url": "https://example.com",
-                "image_url": "https://example.com/photo.jpg",
+                "url": "https://www.mercadolivre.com.br/p/MLB333333333",
+                "image_url": "https://http2.mlstatic.com/D_NQ_NP_1-MLB333333333_202611-P.webp",
                 "price": 189.9,
             }
         ]
@@ -58,15 +58,20 @@ def test_catalog_excludes_recommendations_placeholder_and_products_without_image
         [
             {
                 "title": "Produto com foto",
-                "url": "https://example.com/photo",
-                "image_url": "https://example.com/photo.jpg",
+                "url": "https://meli.la/short?matt_tool=88001558&matt_word=alaizaguirre",
+                "image_url": "https://http2.mlstatic.com/D_NQ_NP_1-MLB444444444_202611-P.webp",
             },
             {
                 "title": "recomendações",
-                "url": "https://example.com/recommendations",
-                "image_url": "https://example.com/recommendations.jpg",
+                "url": "https://www.mercadolivre.com.br/p/MLB555555555",
+                "image_url": "https://http2.mlstatic.com/D_NQ_NP_1-MLB555555555_202611-P.webp",
             },
             {"title": "Produto sem foto", "url": "https://example.com/no-photo"},
+            {
+                "title": "Imagem de outro produto",
+                "url": "https://www.mercadolivre.com.br/p/MLB666666666",
+                "image_url": "https://http2.mlstatic.com/D_NQ_NP_1-MLB777777777_202611-P.webp",
+            },
         ]
     )
 
@@ -75,7 +80,12 @@ def test_catalog_excludes_recommendations_placeholder_and_products_without_image
     assert "Produto com foto" in html
     assert "recomendações" not in html
     assert "Produto sem foto" not in html
+    assert "Imagem de outro produto" not in html
     assert "(1 produtos)" in html
+    assert (
+        'href="https://www.mercadolivre.com.br/p/MLB444444444'
+        '?matt_tool=88001558&amp;matt_word=alaizaguirre"'
+    ) in html
 
 
 def test_public_catalog_includes_new_database_offers_and_removes_inactive_ones(monkeypatch):

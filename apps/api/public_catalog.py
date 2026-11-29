@@ -7,8 +7,10 @@ import base64
 import html
 import logging
 import os
+import re
 from datetime import datetime
 from typing import Any
+from urllib.parse import parse_qsl, parse_qs, urlencode, urlsplit, urlunsplit
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +43,53 @@ def _price_label(value: Any) -> str:
     if price is None:
         return "Ver preço no ML"
     return f"R$ {price:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _resolve_public_product_url(product: dict[str, Any]) -> str | None:
+    image_url = str(product.get("image_url") or "").strip()
+    image_id_match = re.search(r"(ML[ABU])-?(\d{8,})(?!\d)", image_url, re.IGNORECASE)
+    if not image_id_match:
+        return None
+    image_id = f"{image_id_match.group(1).upper()}{image_id_match.group(2)}"
+    if not image_id.startswith("MLB"):
+        return None
+
+    original_url = str(product.get("url") or "").strip()
+    if not original_url:
+        return None
+    parsed_url = urlsplit(original_url)
+    query = parse_qs(parsed_url.query)
+    target_url = query.get("url", [original_url])[0]
+    target_path = urlsplit(target_url).path
+    target_id_match = re.search(r"(ML[ABU])-?(\d{8,})(?!\d)", target_path, re.IGNORECASE)
+    target_id = (
+        f"{target_id_match.group(1).upper()}{target_id_match.group(2)}"
+        if target_id_match
+        else None
+    )
+    if target_id and target_id != image_id:
+        return None
+
+    hostname = (parsed_url.hostname or "").lower()
+    if target_id and hostname.endswith("mercadolivre.com.br") and (
+        "/social/affiliate/redirect" in parsed_url.path or "/social/" not in parsed_url.path
+    ):
+        return original_url
+
+    tracking_params = [
+        (key, value)
+        for key, value in parse_qsl(parsed_url.query)
+        if key in {"matt_tool", "matt_word"}
+    ]
+    return urlunsplit(
+        (
+            "https",
+            "www.mercadolivre.com.br",
+            f"/p/{image_id}",
+            urlencode(tracking_params),
+            "",
+        )
+    )
 
 
 def _load_public_products() -> list[dict[str, Any]]:
@@ -85,10 +134,11 @@ def _load_public_products() -> list[dict[str, Any]]:
 
 def render_catalog_html(products: list[dict[str, Any]]) -> str:
     visible_products = [
-        product
+        {**product, "url": product_url}
         for product in products
         if str(product.get("title") or "").strip().casefold() != "recomendações"
         and str(product.get("image_url") or "").strip()
+        and (product_url := _resolve_public_product_url(product))
     ]
     cards = []
     for index, product in enumerate(visible_products):
