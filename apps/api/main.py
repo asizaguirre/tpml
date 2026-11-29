@@ -10,6 +10,7 @@ import logging
 import base64
 import hashlib
 import urllib.parse
+import secrets
 from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
 from typing import Optional, List, Dict, Any
@@ -44,6 +45,24 @@ from x_buyer_agent import (
     process_x_dynamic_pipeline,
     find_best_ml_product
 )
+
+# Meta Ads Service
+try:
+    from meta_ads_service import (
+        MetaAdsService,
+        MetaConfig,
+        MetaAPIError,
+        AdAccount,
+        Campaign,
+        AdSet,
+        Ad,
+        InsightsData,
+        create_meta_ads_service,
+    )
+    META_ADS_AVAILABLE = True
+except ImportError as e:
+    logger.warning(f"Meta Ads service not available: {e}")
+    META_ADS_AVAILABLE = False
 
 # ==================== CONFIG ====================
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+psycopg2://trafego:trafego123@localhost:5432/trafego_pago")
@@ -274,6 +293,14 @@ def _ensure_default_agents():
              "Mantém o catálogo de afiliados e revisa produtos periodicamente; informa produtos, preço e link verificado."),
             ("sergeant-matching", "Sargento de Matching", "sergeant", "product_matching", "commander-1",
              "Cruza intenção e produto afiliado disponível, verifica histórico de recomendações e só encaminha pares novos."),
+            ("soldier-intent-bluesky", "Soldado Descoberta Bluesky (Ollama)", "soldier", "buyer_intent", "sergeant-intent",
+             "Monitora posts recentes em PT-BR no Bluesky com IA local (llama3.1:8b) buscando intenções reais de compra."),
+            ("soldier-intent-social", "Soldado Descoberta Multi-Redes", "soldier", "buyer_intent", "sergeant-intent",
+             "Monitora X, Telegram, Meta e Threads conforme credenciais ativas no .env."),
+            ("soldier-catalog-sync", "Soldado Catálogo ML Afiliado", "soldier", "product_catalog", "sergeant-catalog",
+             "Sincroniza os 51+ produtos verificados de real_catalog.json com links matt_tool=88001558 para todas as redes."),
+            ("soldier-matching-ai", "Soldado Matching & Resposta (Ollama)", "soldier", "product_matching", "sergeant-matching",
+             "Usa IA local (qwen3:8b) para validar match com o catálogo ML e responder/publicar automaticamente nas redes ativas."),
         ]
         for agent_id, name, role, specialty, parent_id, instructions in defaults:
             exists = db.query(AgentRole).filter(AgentRole.agent_id == agent_id).first()
@@ -356,6 +383,34 @@ class XRealSearchRequest(BaseModel):
     auto_reply: Optional[bool] = False
     only_verified_catalog: Optional[bool] = True
 
+
+# --- META ADS MODELS ---
+class MetaInsightsRequest(BaseModel):
+    account_id: str
+    date_preset: str = "last_30d"
+    level: str = "campaign"
+    breakdowns: Optional[List[str]] = None
+    fields: Optional[List[str]] = None
+
+
+class MetaCampaignsRequest(BaseModel):
+    account_id: str
+    status_filter: Optional[List[str]] = None
+    limit: int = 100
+
+
+class MetaAdSetsRequest(BaseModel):
+    campaign_id: str
+    status_filter: Optional[List[str]] = None
+    limit: int = 100
+
+
+class MetaAdsRequest(BaseModel):
+    adset_id: str
+    status_filter: Optional[List[str]] = None
+    limit: int = 100
+
+
 class AgentCreate(BaseModel):
     name: str
     role: str
@@ -426,6 +481,11 @@ async def lifespan(app: FastAPI):
             scheduled_ml_catalog_review, "interval", hours=6,
             id="ml_catalog_review", replace_existing=True,
         )
+        scheduler.add_job(
+            scheduled_multi_social_job, "interval",
+            minutes=max(10, AGENT_SETTINGS["scan_interval_minutes"]), id="multi_social_job",
+            replace_existing=True,
+        )
         scheduler.start()
         logger.info("scheduler_started", job="x_buyer_job", interval_minutes=AGENT_SETTINGS["scan_interval_minutes"])
     except Exception as e:
@@ -453,6 +513,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+try:
+    from routers.social import router as social_router
+    app.include_router(social_router)
+except Exception as _social_err:
+    logger.warning("social_router_unavailable", error=str(_social_err))
 
 # ==================== MIDDLEWARE METRICS ====================
 @app.middleware("http")
@@ -1396,6 +1462,8 @@ async def update_agent_settings(req: AgentSettingsUpdate, api_key: str = Depends
     AGENT_SETTINGS["scan_interval_minutes"] = req.scan_interval_minutes
     if scheduler.running:
         scheduler.reschedule_job("x_buyer_job", trigger="interval", minutes=req.scan_interval_minutes)
+        if scheduler.get_job("multi_social_job"):
+            scheduler.reschedule_job("multi_social_job", trigger="interval", minutes=max(5, req.scan_interval_minutes))
     return await get_agent_settings(api_key)
 
 
@@ -1714,6 +1782,254 @@ async def get_x_intent_history(
         ]
     }
 
+
+# ==================== META ADS ENDPOINTS ====================
+_meta_ads_service: Optional[MetaAdsService] = None
+
+
+async def get_meta_ads_service() -> MetaAdsService:
+    """Get or create singleton Meta Ads service instance."""
+    global _meta_ads_service
+    if _meta_ads_service is None:
+        _meta_ads_service = MetaAdsService()
+        await _meta_ads_service.initialize()
+    return _meta_ads_service
+
+
+@app.get("/v1/ads/meta/health")
+async def meta_ads_health(api_key: str = Depends(verify_api_key)):
+    """Health check for Meta Marketing API connection."""
+    if not META_ADS_AVAILABLE:
+        raise HTTPException(503, "Meta Ads service not available")
+    
+    service = await get_meta_ads_service()
+    return await service.health_check()
+
+
+@app.get("/v1/ads/meta/accounts")
+async def meta_ads_get_accounts(api_key: str = Depends(verify_api_key)):
+    """List all ad accounts accessible by the authenticated user."""
+    if not META_ADS_AVAILABLE:
+        raise HTTPException(503, "Meta Ads service not available")
+    
+    service = await get_meta_ads_service()
+    try:
+        accounts = await service.get_user_ad_accounts()
+        return {
+            "count": len(accounts),
+            "accounts": [
+                {
+                    "id": f"act_{acc.id}",
+                    "name": acc.name,
+                    "status": acc.account_status,
+                    "currency": acc.currency,
+                    "timezone": acc.timezone_name,
+                }
+                for acc in accounts
+            ]
+        }
+    except MetaAPIError as e:
+        raise HTTPException(e.code or 500, str(e))
+
+
+@app.post("/v1/ads/meta/insights")
+async def meta_ads_get_insights(
+    req: MetaInsightsRequest,
+    api_key: str = Depends(verify_api_key)
+):
+    """Get insights/metrics for an ad account, campaigns, ad sets, or ads."""
+    if not META_ADS_AVAILABLE:
+        raise HTTPException(503, "Meta Ads service not available")
+    
+    service = await get_meta_ads_service()
+    try:
+        account_id = req.account_id.replace("act_", "")
+        
+        insights = await service.get_account_insights(
+            account_id=account_id,
+            date_preset=req.date_preset,
+            breakdowns=req.breakdowns,
+        )
+        
+        total_spend = sum(i.spend for i in insights)
+        total_impressions = sum(i.impressions for i in insights)
+        total_clicks = sum(i.clicks for i in insights)
+        total_reach = sum(i.reach for i in insights)
+        
+        return {
+            "account_id": f"act_{account_id}",
+            "date_preset": req.date_preset,
+            "level": req.level,
+            "summary": {
+                "spend": round(total_spend, 2),
+                "impressions": total_impressions,
+                "clicks": total_clicks,
+                "reach": total_reach,
+                "ctr": round(total_clicks / total_impressions * 100, 2) if total_impressions else 0,
+                "cpc": round(total_spend / total_clicks, 2) if total_clicks else 0,
+                "cpm": round(total_spend / total_impressions * 1000, 2) if total_impressions else 0,
+            },
+            "data": [
+                {
+                    "date_start": i.date_start,
+                    "date_stop": i.date_stop,
+                    "impressions": i.impressions,
+                    "clicks": i.clicks,
+                    "spend": i.spend,
+                    "cpm": i.cpm,
+                    "cpc": i.cpc,
+                    "ctr": i.ctr,
+                    "reach": i.reach,
+                    "actions": i.actions,
+                    "action_values": i.action_values,
+                }
+                for i in insights
+            ]
+        }
+    except MetaAPIError as e:
+        raise HTTPException(e.code or 500, str(e))
+
+
+@app.post("/v1/ads/meta/campaigns")
+async def meta_ads_get_campaigns(
+    req: MetaCampaignsRequest,
+    api_key: str = Depends(verify_api_key)
+):
+    """Get campaigns for an ad account."""
+    if not META_ADS_AVAILABLE:
+        raise HTTPException(503, "Meta Ads service not available")
+    
+    service = await get_meta_ads_service()
+    try:
+        account_id = req.account_id.replace("act_", "")
+        campaigns = await service.get_campaigns(
+            account_id=account_id,
+            status_filter=req.status_filter,
+            limit=req.limit,
+        )
+        
+        return {
+            "account_id": f"act_{account_id}",
+            "count": len(campaigns),
+            "campaigns": [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "status": c.status,
+                    "objective": c.objective,
+                    "daily_budget": c.daily_budget,
+                    "lifetime_budget": c.lifetime_budget,
+                    "start_time": c.start_time,
+                    "stop_time": c.stop_time,
+                }
+                for c in campaigns
+            ]
+        }
+    except MetaAPIError as e:
+        raise HTTPException(e.code or 500, str(e))
+
+
+@app.post("/v1/ads/meta/adsets")
+async def meta_ads_get_adsets(
+    req: MetaAdSetsRequest,
+    api_key: str = Depends(verify_api_key)
+):
+    """Get ad sets for a campaign."""
+    if not META_ADS_AVAILABLE:
+        raise HTTPException(503, "Meta Ads service not available")
+    
+    service = await get_meta_ads_service()
+    try:
+        adsets = await service.get_ad_sets(
+            campaign_id=req.campaign_id,
+            status_filter=req.status_filter,
+            limit=req.limit,
+        )
+        
+        return {
+            "campaign_id": req.campaign_id,
+            "count": len(adsets),
+            "adsets": [
+                {
+                    "id": a.id,
+                    "name": a.name,
+                    "status": a.status,
+                    "campaign_id": a.campaign_id,
+                    "daily_budget": a.daily_budget,
+                    "lifetime_budget": a.lifetime_budget,
+                    "targeting": a.targeting,
+                }
+                for a in adsets
+            ]
+        }
+    except MetaAPIError as e:
+        raise HTTPException(e.code or 500, str(e))
+
+
+@app.post("/v1/ads/meta/ads")
+async def meta_ads_get_ads(
+    req: MetaAdsRequest,
+    api_key: str = Depends(verify_api_key)
+):
+    """Get ads for an ad set."""
+    if not META_ADS_AVAILABLE:
+        raise HTTPException(503, "Meta Ads service not available")
+    
+    service = await get_meta_ads_service()
+    try:
+        ads = await service.get_ads(
+            adset_id=req.adset_id,
+            status_filter=req.status_filter,
+            limit=req.limit,
+        )
+        
+        return {
+            "adset_id": req.adset_id,
+            "count": len(ads),
+            "ads": [
+                {
+                    "id": a.id,
+                    "name": a.name,
+                    "status": a.status,
+                    "adset_id": a.adset_id,
+                    "creative": a.creative,
+                }
+                for a in ads
+            ]
+        }
+    except MetaAPIError as e:
+        raise HTTPException(e.code or 500, str(e))
+
+
+@app.get("/v1/ads/meta/token-info")
+async def meta_ads_token_info(api_key: str = Depends(verify_api_key)):
+    """Get current token status and debug info."""
+    if not META_ADS_AVAILABLE:
+        raise HTTPException(503, "Meta Ads service not available")
+    
+    service = await get_meta_ads_service()
+    return await service.get_token_info()
+
+
+@app.post("/v1/ads/meta/validate-permissions")
+async def meta_ads_validate_permissions(api_key: str = Depends(verify_api_key)):
+    """Validate current token has required Marketing API permissions."""
+    if not META_ADS_AVAILABLE:
+        raise HTTPException(503, "Meta Ads service not available")
+    
+    service = await get_meta_ads_service()
+    return await service.validate_permissions()
+
+
+# Cleanup on shutdown
+@app.on_event("shutdown")
+async def shutdown_meta_ads():
+    global _meta_ads_service
+    if _meta_ads_service:
+        await _meta_ads_service.close()
+        _meta_ads_service = None
+
+
 async def scheduled_ml_catalog_review():
     """Refresh ML-backed offer metadata without creating recommendations or publishing."""
     db = SessionLocal()
@@ -1775,6 +2091,20 @@ async def scheduled_x_buyer_job():
             db.close()
     except Exception as e:
         logger.error("scheduled_x_scan_failed", error=str(e))
+
+
+async def scheduled_multi_social_job():
+    """Run multi-social buyer-intent scan, local Ollama matching, and catalog publishing."""
+    try:
+        from social_publisher import run_multi_social_automation
+        db = SessionLocal()
+        try:
+            res = await run_multi_social_automation(db=db, auto_reply_bluesky=True, publish_catalog_offer=True)
+            logger.info("scheduled_multi_social_completed", ready_channels=res.get("ready_channels"))
+        finally:
+            db.close()
+    except Exception as exc:
+        logger.error("scheduled_multi_social_failed", error=str(exc))
 
 # ==================== GUARDRAILS ====================
 @app.post("/v1/guardrails/actions/execute")

@@ -1411,9 +1411,10 @@ async def process_x_dynamic_pipeline(
                 ml_found_count += 1
 
                 # Usar link de afiliado já gerado (com tracking params)
-                tracking_id = load_affiliate_tracking_id()
-                matt_tool = "SEU_MATT_TOOL"
-                matt_word = "SEU_MATT_WORD"
+                cfg = load_config()
+                tracking_id = cfg.get("tracking_id") or os.getenv("ML_TRACKING_ID", DEFAULT_TRACKING_ID)
+                matt_tool = cfg.get("matt_tool") or os.getenv("ML_MATT_TOOL", "SEU_MATT_TOOL")
+                matt_word = cfg.get("matt_word") or os.getenv("ML_MATT_WORD", "SEU_MATT_WORD")
 
                 # O find_best_ml_product já retorna o link com tracking params
                 affiliate_link = ml_product.get("affiliate_link") or f"{ml_product['permalink']}?matt_tool={matt_tool}&matt_word={matt_word}"

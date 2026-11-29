@@ -4,6 +4,8 @@
 source "$(dirname "$0")/start_system.sh" 2>/dev/null || true
 
 PROJECT_ROOT="/home/alam/workspace_trafego_pago"
+[ -f "$PROJECT_ROOT/.env" ] && set -a && source "$PROJECT_ROOT/.env" && set +a
+API_KEY="${FASTAPI_API_KEY:-dev-key-change-me}"
 LOGS_DIR="$PROJECT_ROOT/logs"
 DATA_DIR="$PROJECT_ROOT/data"
 ML_DIR="$DATA_DIR/mercadolivre"
@@ -32,7 +34,7 @@ show_dashboard() {
 
     # Métricas rápidas via API
     subheader "📈 MÉTRICAS RÁPIDAS"
-    if curl -sf -H "Authorization: Bearer dev-key-change-me" http://localhost:8000/v1/metrics/summary 2>/dev/null | jq . 2>/dev/null; then
+    if curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/metrics/summary 2>/dev/null | jq . 2>/dev/null; then
         :
     else
         echo "API não respondendo ou sem métricas"
@@ -96,10 +98,10 @@ view_reports() {
     read -p "Escolha [1-4]: " opt
 
     case $opt in
-        1) curl -sf -H "Authorization: Bearer dev-key-change-me" http://localhost:8000/v1/reports/daily | jq . ;;
-        2) curl -sf -H "Authorization: Bearer dev-key-change-me" http://localhost:8000/v1/reports/revenue-check | jq . ;;
-        3) curl -sf -H "Authorization: Bearer dev-key-change-me" http://localhost:8000/v1/reports/anomalies | jq . ;;
-        4) curl -sf -H "Authorization: Bearer dev-key-change-me" http://localhost:8000/v1/reports/conversations | jq . ;;
+        1) curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/reports/daily | jq . ;;
+        2) curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/reports/revenue-check | jq . ;;
+        3) curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/reports/anomalies | jq . ;;
+        4) curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/reports/conversations | jq . ;;
     esac
 }
 

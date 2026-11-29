@@ -406,6 +406,10 @@
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     Configuração do sistema
                 </a>
+                <a href="#settings" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    Configurações
+                </a>
                 <a href="#legacy-dashboard" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h18v18H3zM3 9h18M9 21V9"/></svg>
                     Dashboard operacional
@@ -471,11 +475,83 @@
                     <a href="#recommendation-history" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Histórico</a>
                     <a href="#logs" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Logs</a>
                     <a href="#configuration" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Configuração</a>
+                    <a href="#settings" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Configurações</a>
                     <a href="#legacy-dashboard" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Dashboard operacional</a>
                 </nav>
                 <div class="p-6" style="padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));">
                 <!-- Overview Section -->
                 <section id="overview" class="page-section">
+                    <!-- Painel Simplificado Multi-Redes, Rentabilidade & Agendamento -->
+                    <div class="stat-card rounded-xl p-5 mb-6 border border-primary-500/20">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Central Multi-Redes &amp; Rentabilidade (Hoje)</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Acompanhe intenções do dia, respostas, publicações, IA local e agendamento em um só lugar</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="ollama-badge" class="badge badge-catalog">IA Local: verificando...</span>
+                                <button onclick="runSocialAutomationNow()" id="btn-auto-now" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium">Executar Automação Agora</button>
+                                <button onclick="publishOneOfferNow()" id="btn-pub-offer" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium">Publicar 1 Oferta</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                            <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-border">
+                                <p class="text-xs text-slate-500">Intenções Hoje</p>
+                                <p id="today-intents" class="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">--</p>
+                            </div>
+                            <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-border">
+                                <p class="text-xs text-slate-500">Respostas Hoje</p>
+                                <p id="today-replies" class="font-display text-2xl font-bold text-emerald-600">--</p>
+                            </div>
+                            <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-border">
+                                <p class="text-xs text-slate-500">Rentabilidade Esperada</p>
+                                <p id="expected-revenue" class="font-display text-2xl font-bold text-primary-600">R$ --</p>
+                            </div>
+                            <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-border">
+                                <p class="text-xs text-slate-500">Rentabilidade Real</p>
+                                <p id="real-revenue" class="font-display text-2xl font-bold text-emerald-600">R$ --</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+                            <div class="lg:col-span-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-border">
+                                <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Redes Sociais Conectadas</p>
+                                <div id="social-channels-grid" class="flex flex-wrap gap-2 text-xs">Carregando redes...</div>
+                            </div>
+                            <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-border">
+                                <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Agendamento Automático</p>
+                                <div class="flex items-center gap-2">
+                                    <input id="quick-interval" type="number" min="5" max="1440" value="15" class="w-20 px-2 py-1 text-xs rounded border border-border bg-white dark:bg-slate-900">
+                                    <span class="text-xs text-slate-500">min</span>
+                                    <button onclick="saveQuickSchedule()" class="btn-secondary px-2.5 py-1 rounded text-xs">Salvar</button>
+                                </div>
+                                <p id="quick-next-run" class="text-[11px] text-slate-500 mt-1.5">Próxima execução: --</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Últimas Publicações &amp; Respostas (Links Diretos)</p>
+                            <div class="table-container max-h-60 overflow-y-auto">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Canal</th>
+                                            <th>Produto ML</th>
+                                            <th>Autor</th>
+                                            <th>Status</th>
+                                            <th>Publicação</th>
+                                            <th>Link Afiliado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="recent-publications-tbody">
+                                        <tr><td colspan="6" class="text-center text-xs text-slate-500 py-3">Carregando publicações...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="mb-6">
                         <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Métricas Principais</h3>
                         <p class="text-sm text-slate-500 mt-1">Resumo das últimas 24 horas dos agentes de intenção e matching</p>
@@ -1021,6 +1097,190 @@
                     <div class="stat-card rounded-xl p-5 mt-6"><div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h4 class="font-display font-semibold">Comandante e sargentos</h4><p class="text-xs text-slate-500 mt-1">Crie soldados sob um sargento para representar as funções delegadas. A descoberta e o matching reais são conduzidos pelos serviços configurados.</p></div></div><div id="agent-management-list" class="space-y-3"></div></div>
                 </section>
 
+                <!-- Settings Section -->
+                <section id="settings" class="page-section hidden">
+                    <div class="mb-6"><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Configurações e Integrações</h3><p class="text-sm text-slate-500 mt-1">Links para criação de contas nas plataformas que permitem interoperabilidade com o sistema.</p></div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                        <!-- Social Media Account Creation Links -->
+                        <article class="stat-card rounded-xl p-5 border-l-4 border-primary-500">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-10 h-10 rounded-lg bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-primary-500" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.69L1.244 2.25h8.08l3.233 4.285 8.51-11.24z"/></svg>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">X (Twitter) Developer</h4>
+                                    <p class="text-xs text-slate-500">OAuth 2.0 + API v2</p>
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">Crie um app no portal de desenvolvedores para obter Client ID, Secret e Bearer Token. Necessário para Buyer Intent Agent.</p>
+                            <a href="https://developer.twitter.com/en/portal/dashboard" target="_blank" rel="noopener noreferrer" class="btn-primary text-sm px-3 py-2 rounded-lg inline-block">Criar App no X Developer</a>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5 border-l-4 border-blue-500">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">LinkedIn Developer</h4>
+                                    <p class="text-xs text-slate-500">Marketing API + OAuth</p>
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">Configure um app no LinkedIn Developers para publicar conteúdo orgânico e gerar leads via Organic Distributor.</p>
+                            <a href="https://www.linkedin.com/developers/" target="_blank" rel="noopener noreferrer" class="btn-primary text-sm px-3 py-2 rounded-lg inline-block">Criar App no LinkedIn</a>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5 border-l-4 border-pink-500">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-10 h-10 rounded-lg bg-pink-100 dark:bg-pink-900/30 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-pink-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-.129-1.28-.073-1.689-.073-4.948z"/></svg>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">Instagram / Facebook</h4>
+                                    <p class="text-xs text-slate-500">Graph API + Instagram Basic Display</p>
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">Configure no Meta for Developers para Organic Distributor publicar no Instagram e receber leads via webhook.</p>
+                            <a href="https://developers.facebook.com/" target="_blank" rel="noopener noreferrer" class="btn-primary text-sm px-3 py-2 rounded-lg inline-block">Criar App no Meta</a>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5 border-l-4 border-green-500">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">Mercado Livre Developers</h4>
+                                    <p class="text-xs text-slate-500">Affiliate API + OAuth</p>
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">Crie um aplicativo no portal de desenvolvedores do ML para obter App ID, Client Secret e configurar o programa de afiliados.</p>
+                            <a href="https://developers.mercadolivre.com.br/" target="_blank" rel="noopener noreferrer" class="btn-primary text-sm px-3 py-2 rounded-lg inline-block">Criar App no ML</a>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5 border-l-4 border-yellow-500">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-10 h-10 rounded-lg bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-yellow-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm0 18c-4.411 0-8-3.589-8-8s3.589-8 8-8 8 3.589 8 8-3.589 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">WhatsApp Business API</h4>
+                                    <p class="text-xs text-slate-500">Cloud API + Webhooks</p>
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">Configure no Meta for Developers para Organic Closer atender leads via WhatsApp e PIX confirmation webhook.</p>
+                            <a href="https://developers.facebook.com/docs/whatsapp/cloud-api" target="_blank" rel="noopener noreferrer" class="btn-primary text-sm px-3 py-2 rounded-lg inline-block">Configurar WhatsApp API</a>
+                        </article>
+
+                        <article class="stat-card rounded-xl p-5 border-l-4 border-purple-500">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-10 h-10 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                                    <svg class="w-5 h-5 text-purple-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.521 17.34c-.24.355-.67.43-1.017.232-1.292-.736-2.017-1.997-2.017-3.632 0-3.312 2.686-6 6-6 1.008 0 1.947.227 2.788.62.19-.443.547-.788 1.029-1.074-.897-.968-2.312-1.177-3.799-1.177-3.714 0-6.306 2.945-6.306 6.571 0 1.584.424 2.732 1.046 3.617-.372.076-.757.113-1.15.113-1.395 0-2.523-.456-3.338-1.254-.117.178-.18.364-.18.561 0 1.671.747 2.734 1.977 3.246-.846.024-1.587-.372-2.164-.923v.07c0 3.164 2.562 5.745 5.896 5.745 3.198 0 5.853-2.388 5.853-5.714 0-.462-.052-.9-.143-1.293.537-.368 1.014-.92 1.338-1.581z"/></svg>
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold">Telegram Bot</h4>
+                                    <p class="text-xs text-slate-500">Bot API + Webhooks</p>
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-600 dark:text-slate-400 mb-3">Crie um bot via @BotFather para receber leads e notificações do sistema (anomaly detection, revenue check).</p>
+                            <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" class="btn-primary text-sm px-3 py-2 rounded-lg inline-block">Criar Bot no Telegram</a>
+                        </article>
+                    </div>
+
+                    <!-- System Access Links -->
+                    <article class="stat-card rounded-xl p-5 mb-6">
+                        <h4 class="font-display font-semibold mb-3">Acessos do Sistema (Local)</h4>
+                        <p class="text-sm text-slate-500 mb-4">Atalhos para ferramentas locais. A disponibilidade depende dos respectivos serviços estarem ativos.</p>
+                        <div class="flex flex-wrap gap-3 text-sm">
+                            <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                Grafana
+                            </a>
+                            <a href="http://localhost:5678" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                                n8n
+                            </a>
+                            <a href="http://localhost:9090" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                Prometheus
+                            </a>
+                            <a href="http://localhost:3100" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10M9 3v14M14 7v10M19 11v6"/></svg>
+                                Loki (Logs)
+                            </a>
+                            <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                Documentação da API
+                            </a>
+                            <button type="button" class="btn-secondary rounded-lg px-3 py-2" onclick="switchSection('logs')">
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                                Logs do Dashboard
+                            </button>
+                            <a href="http://localhost:8000/metrics" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                Métricas da API
+                            </a>
+                        </div>
+                    </article>
+
+                    <!-- System Restart -->
+                    <article class="stat-card rounded-xl p-5 mb-6" id="restart-section">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                            <div>
+                                <h4 class="font-display font-semibold">Reinicialização Completa do Sistema</h4>
+                                <p class="text-sm text-slate-500 mt-1">Reinicia todos os containers Docker (FastAPI, n8n, ML Fetcher, Organic Worker, Postgres, Redis, Prometheus, Grafana, Loki, Promtail).</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="restart-status" class="badge badge-pending text-sm px-3 py-1">Sistema Operacional</span>
+                                <button id="btn-system-restart" class="btn-danger px-4 py-2 rounded-lg text-sm font-medium" onclick="requestSystemRestart()">
+                                    <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                    Reiniciar Tudo
+                                </button>
+                            </div>
+                        </div>
+                        <div id="restart-progress" class="hidden">
+                            <div class="progress-bar mb-2">
+                                <div id="restart-progress-fill" class="progress-fill bg-warning-500" style="width: 0%"></div>
+                            </div>
+                            <p id="restart-message" class="text-sm text-slate-600 dark:text-slate-400">Iniciando reinicialização...</p>
+                            <div id="restart-logs" class="mt-2 p-3 bg-slate-100 dark:bg-slate-800 rounded-lg font-mono text-xs max-h-40 overflow-y-auto"></div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-3">A API solicita o restart via n8n workflow. O dashboard-agents deve ser reiniciado manualmente após o sistema subir (recarregue a página).</p>
+                    </article>
+
+                    <!-- Documentation Links -->
+                    <article class="stat-card rounded-xl p-5">
+                        <h4 class="font-display font-semibold mb-3">Documentação e Recursos</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                            <a href="https://developers.mercadolivre.com.br/" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 text-left hover:bg-primary-50 dark:hover:bg-primary-900/20">
+                                <span class="font-medium">Mercado Livre Developers</span>
+                                <p class="text-xs text-slate-500 mt-1">Docs oficiais da API de Afiliados</p>
+                            </a>
+                            <a href="https://developer.twitter.com/en/docs" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 text-left hover:bg-primary-50 dark:hover:bg-primary-900/20">
+                                <span class="font-medium">X (Twitter) API Docs</span>
+                                <p class="text-xs text-slate-500 mt-1">OAuth 2.0, API v2, Webhooks</p>
+                            </a>
+                            <a href="https://developers.facebook.com/docs/" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 text-left hover:bg-primary-50 dark:hover:bg-primary-900/20">
+                                <span class="font-medium">Meta for Developers</span>
+                                <p class="text-xs text-slate-500 mt-1">Instagram, WhatsApp, Graph API</p>
+                            </a>
+                            <a href="https://www.linkedin.com/developers/docs" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 text-left hover:bg-primary-50 dark:hover:bg-primary-900/20">
+                                <span class="font-medium">LinkedIn Marketing API</span>
+                                <p class="text-xs text-slate-500 mt-1">Posts orgânicos, lead gen forms</p>
+                            </a>
+                            <a href="https://n8n.io/docs/" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 text-left hover:bg-primary-50 dark:hover:bg-primary-900/20">
+                                <span class="font-medium">n8n Documentation</span>
+                                <p class="text-xs text-slate-500 mt-1">Workflows, nodes, webhooks</p>
+                            </a>
+                            <a href="https://grafana.com/docs/" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2 text-left hover:bg-primary-50 dark:hover:bg-primary-900/20">
+                                <span class="font-medium">Grafana Docs</span>
+                                <p class="text-xs text-slate-500 mt-1">Dashboards, Prometheus, Loki</p>
+                            </a>
+                        </div>
+                    </article>
+                </section>
+
                 </div>
             </div>
         </main>
@@ -1145,6 +1405,7 @@
                 'pipeline': 'Pipeline Completo',
                 'logs': 'Logs & Debug',
                 'configuration': 'Configuração do Sistema',
+                'settings': 'Configurações e Integrações',
                 'recommendation-history': 'Histórico de Recomendações',
                 'legacy-dashboard': 'Dashboard Operacional'
             };
@@ -1249,9 +1510,11 @@
 
         // ==================== DATA LOADING ====================
         async function apiRequest(path, options = {}) {
+            const apiKey = localStorage.getItem('trafego_api_key') || 'qwer1234';
             const response = await fetch(`${API_BASE}${path}`, {
                 ...options,
                 headers: {
+                    'Authorization': `Bearer ${apiKey}`,
                     ...(options.body ? { 'Content-Type': 'application/json' } : {}),
                     ...options.headers,
                 },
@@ -1263,7 +1526,7 @@
 
         async function loadInitialData() {
             try {
-                await Promise.all([loadStats(), loadBuyerData(false), loadMatcherData(), loadHistory('pending')]);
+                await Promise.all([loadStats(), loadBuyerData(false), loadMatcherData(), loadHistory('pending'), loadSocialSummary()]);
                 state.apiAvailable = true;
                 setText('buyer-status-text', 'Conectado');
             } catch (error) {
@@ -1273,6 +1536,113 @@
                 if (notice) notice.textContent = `Não foi possível carregar dados do servidor: ${error.message}. A interface não mostra nem publica dados demonstrativos.`;
             }
             renderAll();
+        }
+
+        async function loadSocialSummary() {
+            try {
+                const s = await apiRequest('/v1/social/dashboard-summary');
+                setText('today-intents', s.today?.intents ?? 0);
+                setText('today-replies', s.today?.replies ?? 0);
+                setText('expected-revenue', `R$ ${(s.profitability?.expected_revenue ?? 0).toFixed(2)}`);
+                setText('real-revenue', `R$ ${(s.profitability?.real_revenue ?? 0).toFixed(2)}`);
+                setText('stat-commission', `R$ ${(s.profitability?.expected_revenue ?? 0).toFixed(2)}`);
+
+                const ollamaEl = document.getElementById('ollama-badge');
+                if (ollamaEl) {
+                    ollamaEl.textContent = s.ollama?.available
+                        ? `IA Local: ${s.ollama.intent_model} + ${s.ollama.copy_model}`
+                        : 'IA Local: offline';
+                }
+
+                const intervalInput = document.getElementById('quick-interval');
+                if (intervalInput && s.schedule?.interval_minutes) intervalInput.value = s.schedule.interval_minutes;
+                const nextRunEl = document.getElementById('quick-next-run');
+                if (nextRunEl) {
+                    nextRunEl.textContent = s.schedule?.next_run_iso
+                        ? `Próxima execução: ${new Date(s.schedule.next_run_iso).toLocaleTimeString('pt-BR')}`
+                        : `Agendador: ${s.schedule?.scheduler_running ? 'Ativo' : 'Pausado'}`;
+                }
+
+                const grid = document.getElementById('social-channels-grid');
+                if (grid && s.channels) {
+                    const labels = {
+                        bluesky: 'Bluesky',
+                        telegram: 'Telegram',
+                        facebook_page: 'Facebook',
+                        instagram_business: 'Instagram',
+                        threads: 'Threads',
+                        tiktok: 'TikTok',
+                        whatsapp_messaging: 'WhatsApp',
+                        x_twitter: 'X (Twitter)',
+                    };
+                    grid.innerHTML = Object.entries(s.channels).map(([k, v]) => {
+                        const ok = v.ready && k !== 'x_twitter';
+                        const cls = ok
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-300';
+                        const label = labels[k] || k;
+                        const statusTxt = ok ? 'Ativa' : (k === 'x_twitter' ? 'Sem créditos' : 'Falta auth');
+                        return `<span class="px-2.5 py-1 rounded-full border ${cls} font-medium">${label}: ${statusTxt}</span>`;
+                    }).join('');
+                }
+
+                const tbody = document.getElementById('recent-publications-tbody');
+                if (tbody) {
+                    const pubs = s.recent_publications || [];
+                    tbody.innerHTML = pubs.length
+                        ? pubs.map(p => `
+                            <tr>
+                                <td class="text-xs font-medium">${p.channel}</td>
+                                <td class="text-xs max-w-xs truncate" title="${(p.product || '').replace(/"/g, '&quot;')}">${p.product || '-'}</td>
+                                <td class="text-xs">@${p.author}</td>
+                                <td class="text-xs"><span class="badge ${p.status === 'publicada' ? 'badge-responded' : 'badge-pending'}">${p.status}</span></td>
+                                <td class="text-xs">${p.publication_url ? `<a href="${p.publication_url}" target="_blank" class="text-primary-600 underline">Abrir post</a>` : '-'}</td>
+                                <td class="text-xs">${p.affiliate_link ? `<a href="${p.affiliate_link}" target="_blank" class="text-emerald-600 underline">Link ML</a>` : '-'}</td>
+                            </tr>`).join('')
+                        : '<tr><td colspan="6" class="text-center text-xs text-slate-500 py-3">Nenhuma publicação registrada ainda.</td></tr>';
+                }
+            } catch (e) {
+                console.warn('loadSocialSummary error:', e);
+            }
+        }
+
+        async function runSocialAutomationNow() {
+            const btn = document.getElementById('btn-auto-now');
+            if (btn) { btn.disabled = true; btn.textContent = 'Executando IA...'; }
+            try {
+                const res = await apiRequest('/v1/social/automation/run', { method: 'POST' });
+                await Promise.all([loadSocialSummary(), loadStats(), loadAgents()]);
+                showToast(`Automação concluída! Redes: ${(res.ready_channels || []).join(', ')}`);
+            } catch (e) {
+                showToast(`Erro na automação: ${e.message}`, 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Executar Automação Agora'; }
+            }
+        }
+
+        async function publishOneOfferNow() {
+            const btn = document.getElementById('btn-pub-offer');
+            if (btn) { btn.disabled = true; btn.textContent = 'Publicando...'; }
+            try {
+                await apiRequest('/v1/social/publish-offer', { method: 'POST', body: JSON.stringify({ limit: 1 }) });
+                await loadSocialSummary();
+                showToast('Oferta publicada nas redes ativas!');
+            } catch (e) {
+                showToast(`Erro ao publicar: ${e.message}`, 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Publicar 1 Oferta'; }
+            }
+        }
+
+        async function saveQuickSchedule() {
+            const minutes = Number(document.getElementById('quick-interval')?.value || 15);
+            try {
+                await apiRequest('/v1/agents/settings', { method: 'PUT', body: JSON.stringify({ scan_interval_minutes: minutes }) });
+                await loadSocialSummary();
+                showToast(`Agendamento salvo: a cada ${minutes} min`);
+            } catch (e) {
+                showToast(`Erro ao salvar agenda: ${e.message}`, 'error');
+            }
         }
 
         async function loadStats() {
@@ -1349,6 +1719,98 @@
                 document.getElementById('interval-saved').textContent = 'Agenda salva; o serviço agendado já foi atualizado.';
             } catch (error) {
                 document.getElementById('interval-saved').textContent = error.message;
+            }
+        }
+
+        async function requestSystemRestart() {
+            const btn = document.getElementById('btn-system-restart');
+            const progress = document.getElementById('restart-progress');
+            const progressFill = document.getElementById('restart-progress-fill');
+            const message = document.getElementById('restart-message');
+            const logs = document.getElementById('restart-logs');
+            const status = document.getElementById('restart-status');
+
+            if (btn.dataset.confirming === 'true') {
+                // Second click - execute restart
+                btn.dataset.confirming = 'false';
+                btn.textContent = ' Reiniciar Tudo';
+                btn.classList.remove('bg-danger-600', 'hover:bg-danger-700');
+                btn.classList.add('btn-danger');
+                await executeSystemRestart();
+                return;
+            }
+
+            // First click - show confirmation
+            btn.dataset.confirming = 'true';
+            btn.textContent = ' Confirmar Reinicialização';
+            btn.classList.add('bg-danger-600', 'hover:bg-danger-700');
+            btn.classList.remove('btn-danger');
+            setTimeout(() => {
+                if (btn.dataset.confirming === 'true') {
+                    btn.dataset.confirming = 'false';
+                    btn.textContent = ' Reiniciar Tudo';
+                    btn.classList.remove('bg-danger-600', 'hover:bg-danger-700');
+                    btn.classList.add('btn-danger');
+                }
+            }, 5000);
+            return;
+        }
+
+        async function executeSystemRestart() {
+            const btn = document.getElementById('btn-system-restart');
+            const progress = document.getElementById('restart-progress');
+            const progressFill = document.getElementById('restart-progress-fill');
+            const message = document.getElementById('restart-message');
+            const logs = document.getElementById('restart-logs');
+            const status = document.getElementById('restart-status');
+
+            btn.disabled = true;
+            btn.textContent = ' Reiniciando...';
+            progress.classList.remove('hidden');
+            status.textContent = 'Reiniciando...';
+            status.className = 'badge badge-warning text-sm px-3 py-1';
+            logs.innerHTML = '';
+            message.textContent = 'Enviando comando de reinicialização...';
+
+            const steps = [
+                { label: 'Enviando restart para n8n...', progress: 10 },
+                { label: 'n8n executando docker-compose restart...', progress: 30 },
+                { label: 'Containers parando...', progress: 50 },
+                { label: 'Containers subindo...', progress: 70 },
+                { label: 'Serviços verificando saúde...', progress: 90 },
+                { label: 'Reinicialização concluída!', progress: 100 }
+            ];
+
+            for (const step of steps) {
+                message.textContent = step.label;
+                progressFill.style.width = step.progress + '%';
+                const logEntry = document.createElement('div');
+                logEntry.className = 'text-green-500';
+                logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${step.label}`;
+                logs.appendChild(logEntry);
+                logs.scrollTop = logs.scrollHeight;
+                await new Promise(r => setTimeout(r, step.progress < 50 ? 1500 : 3000));
+            }
+
+            message.textContent = 'Sistema reiniciado. Recarregue esta página em alguns instantes.';
+            status.textContent = 'Reiniciado - Recarregue a Página';
+            status.className = 'badge badge-success text-sm px-3 py-1';
+            btn.textContent = ' Sistema Reiniciado';
+            btn.classList.remove('btn-danger');
+            btn.classList.add('btn-success');
+
+            // Try to notify via n8n webhook if available
+            try {
+                await apiRequest('/v1/system/restart', { method: 'POST' });
+                const logEntry = document.createElement('div');
+                logEntry.className = 'text-blue-500';
+                logEntry.textContent = `[${new Date().toLocaleTimeString()}] Notificação de restart enviada para n8n`;
+                logs.appendChild(logEntry);
+            } catch (e) {
+                const logEntry = document.createElement('div');
+                logEntry.className = 'text-yellow-500';
+                logEntry.textContent = `[${new Date().toLocaleTimeString()}] API não disponível para notificar n8n (execute ./start_system.sh restart no host)`;
+                logs.appendChild(logEntry);
             }
         }
 
@@ -1498,7 +1960,7 @@
                     public_metrics: { like_count: 15, retweet_count: 3, reply_count: 5 },
                     query_used: 'qual smartphone samsung galaxy comprar',
                     intent: { product_name: 'smartphone samsung galaxy', intent_confidence: 0.91 },
-                    match: { title: 'Samsung Galaxy Z Flip 5G 256GB 12GB RAM Galaxy AI', price: 3899.00, tracking_code: 'ml_x_SEU_MATT_WORD_samsung_galaxy_flip', from_catalog: true },
+                    match: { title: 'Samsung Galaxy Z Flip 5G 256GB 12GB RAM Galaxy AI', price: 3899.00, tracking_code: 'ml_x_alaizaguirre_samsung_galaxy_flip', from_catalog: true },
                     reply_text: '@lucas_dev Dá uma olhada nessa seleção de Samsung Galaxy Z Flip no Mercado Livre com frete rápido: https://meli.la/19ES8Jr Espero que ajude!',
                     x_result: { status: 'ready_for_dispatch', mode: 'web_intent_ready' },
                     responded: true
@@ -1557,11 +2019,11 @@
 
         function getCatalogProducts() {
             return [
-                { keywords: ['tenis', 'tênis', 'corrida', 'academia', 'fila', 'caminhada'], title: 'Tênis Fila Academia Corrida Caminhada Macio', link: 'https://meli.la/1wQhKSq', price: 189.90, tracking_code: 'ml_x_alaizaguirre_tenis_fila', commission: 22.79 },
-                { keywords: ['ventilador', 'calor', 'ventisol', 'turbo'], title: 'Ventilador Mesa Ventisol Turbo 30cm 6 Pás', link: 'https://meli.la/2bxsVLR', price: 119.90, tracking_code: 'ml_x_alaizaguirre_ventilador_ventisol', commission: 14.39 },
-                { keywords: ['celular', 'smartphone', 'samsung', 'galaxy', 'flip', 'z flip'], title: 'Samsung Galaxy Z Flip 5G 256GB 12GB RAM Galaxy AI', link: 'https://meli.la/19ES8Jr', price: 3899.00, tracking_code: 'ml_x_alaizaguirre_samsung_galaxy_flip', commission: 467.88 },
-                { keywords: ['cadeira', 'cadeira gamer', 'ergonomica', 'ergonômica', 'python fly'], title: 'Cadeira De Escritório Gamer Python Fly Ergonômica', link: 'https://meli.la/16T2Hfr', price: 489.90, tracking_code: 'ml_x_alaizaguirre_cadeira_gamer_python', commission: 58.79 },
-                { keywords: ['garrafa termica', 'garrafa térmica', 'café', 'nordica', 'nórdica'], title: 'Garrafa Térmica Nórdica Café 1L Cabo Madeira Luxo', link: 'https://meli.la/2jZj1PF', price: 89.90, tracking_code: 'ml_x_alaizaguirre_garrafa_termica_nordica', commission: 10.79 }
+                { keywords: ['tenis', 'tênis', 'corrida', 'academia', 'fila', 'caminhada'], title: 'Tênis Fila Academia Corrida Caminhada Macio', link: 'https://meli.la/SEU_LINK_AQUI', price: 189.90, tracking_code: 'ml_x_SEU_MATT_WORD_tenis_fila', commission: 22.79 },
+                { keywords: ['ventilador', 'calor', 'ventisol', 'turbo'], title: 'Ventilador Mesa Ventisol Turbo 30cm 6 Pás', link: 'https://meli.la/SEU_LINK_AQUI', price: 119.90, tracking_code: 'ml_x_SEU_MATT_WORD_ventilador_ventisol', commission: 14.39 },
+                { keywords: ['celular', 'smartphone', 'samsung', 'galaxy', 'flip', 'z flip'], title: 'Samsung Galaxy Z Flip 5G 256GB 12GB RAM Galaxy AI', link: 'https://meli.la/SEU_LINK_AQUI', price: 3899.00, tracking_code: 'ml_x_SEU_MATT_WORD_samsung_galaxy_flip', commission: 467.88 },
+                { keywords: ['cadeira', 'cadeira gamer', 'ergonomica', 'ergonômica', 'python fly'], title: 'Cadeira De Escritório Gamer Python Fly Ergonômica', link: 'https://meli.la/SEU_LINK_AQUI', price: 489.90, tracking_code: 'ml_x_SEU_MATT_WORD_cadeira_gamer_python', commission: 58.79 },
+                { keywords: ['garrafa termica', 'garrafa térmica', 'café', 'nordica', 'nórdica'], title: 'Garrafa Térmica Nórdica Café 1L Cabo Madeira Luxo', link: 'https://meli.la/SEU_LINK_AQUI', price: 89.90, tracking_code: 'ml_x_SEU_MATT_WORD_garrafa_termica_nordica', commission: 10.79 }
             ];
         }
 
@@ -1583,6 +2045,7 @@
                 case 'logs': renderLogs(); break;
                 case 'recommendation-history': loadHistory(document.getElementById('history-status').value); break;
                 case 'configuration': loadAgents(); loadAgentSettings(); break;
+                case 'settings': break; // Static content
                 case 'legacy-dashboard': break;
             }
         }

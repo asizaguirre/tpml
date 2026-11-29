@@ -1,3 +1,5 @@
 requests>=2.31.0
 psycopg[binary,pool]>=3.2.0
 python-dotenv>=1.0.0
+atproto>=0.0.55
+httpx>=0.26.0
