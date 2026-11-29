@@ -2,8 +2,12 @@ import sys
 from datetime import datetime
 from types import ModuleType, SimpleNamespace
 
-from apps.api.public_catalog import _price_value, render_catalog_html
-from apps.api.public_catalog import _load_public_products
+from apps.api.public_catalog import (
+    _load_public_products,
+    _price_value,
+    _resolve_public_product_url,
+    render_catalog_html,
+)
 
 
 def test_catalog_has_mercado_livre_sort_options_and_preserves_relevance_order():
@@ -51,6 +55,17 @@ def test_catalog_escapes_product_content_and_formats_prices():
 
 def test_price_value_accepts_brazilian_currency_format():
     assert _price_value("R$ 1.234,56") == 1234.56
+
+
+def test_catalog_rewrites_non_marketplace_hosts_to_the_canonical_domain():
+    url = _resolve_public_product_url(
+        {
+            "url": "https://notmercadolivre.com.br/p/MLB888888888",
+            "image_url": "https://http2.mlstatic.com/D_NQ_NP_1-MLB888888888_202611-P.webp",
+        }
+    )
+
+    assert url == "https://www.mercadolivre.com.br/p/MLB888888888"
 
 
 def test_catalog_excludes_recommendations_placeholder_and_products_without_images():

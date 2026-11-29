@@ -71,7 +71,10 @@ def _resolve_public_product_url(product: dict[str, Any]) -> str | None:
         return None
 
     hostname = (parsed_url.hostname or "").lower()
-    if target_id and hostname.endswith("mercadolivre.com.br") and (
+    is_marketplace_host = hostname == "mercadolivre.com.br" or hostname.endswith(
+        ".mercadolivre.com.br"
+    )
+    if target_id and is_marketplace_host and (
         "/social/affiliate/redirect" in parsed_url.path or "/social/" not in parsed_url.path
     ):
         return original_url
