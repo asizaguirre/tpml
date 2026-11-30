@@ -18,6 +18,10 @@ Preencha os segredos e senhas fortes no `.env` antes de iniciar. Nunca versione 
 
 Para publicar o catálogo de afiliados, configure `GITHUB_TOKEN` no ambiente da API com permissão de escrita de conteúdo no repositório `asizaguirre/achoulevou-legal`. A página pública é atualizada automaticamente quando ofertas são criadas, atualizadas ou desativadas pela API, e quando links são importados no catálogo. Alterações em lote são agrupadas antes da publicação. O token deve permanecer somente no `.env`/ambiente de execução e nunca ser versionado.
 
+## Recomendações automáticas no Bluesky
+
+O ciclo agendado procura intenções de compra em português, valida a correspondência com produtos ativos do catálogo do Mercado Livre e publica até duas respostas por ciclo, incluindo o link afiliado e sua identificação. Recomendações anteriores em `pending` também entram na fila; uma falha de publicação permanece pendente para nova tentativa. São necessárias as credenciais `BSKY_HANDLE` e `BSKY_APP_PASSWORD` e um catálogo de produtos verificados. Após iniciar/reiniciar a API com essa configuração, a fila é processada nas execuções agendadas; chamadas manuais de automação continuam sem publicar a fila por padrão.
+
 ## Iniciar
 
 ```bash

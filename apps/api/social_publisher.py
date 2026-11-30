@@ -356,8 +356,8 @@ async def check_all_channels_status() -> Dict[str, Any]:
             bsky_info["ready"] = True
             bsky_info["handle"] = bsky_handle
         except Exception as exc:
-            bsky_info["error"] = str(exc)
-            bsky_info["missing_auth"].append("Credenciais Bluesky inválidas")
+            bsky_info["validation_error"] = type(exc).__name__
+            logger.warning("Bluesky auth validation failed (%s)", type(exc).__name__)
     status["bluesky"] = bsky_info
 
     # 5. TikTok
@@ -386,10 +386,10 @@ async def check_all_channels_status() -> Dict[str, Any]:
 
     # 7. X (Twitter)
     x_token = os.getenv("X_OAUTH2_USER_TOKEN", "")
+    x_bearer_token = os.getenv("X_BEARER_TOKEN", "")
     status["x_twitter"] = {
-        "configured": not _is_placeholder(x_token),
-        "ready": not _is_placeholder(x_token),
-        "note": "API X v2 retornou 402 credits depleted em execuções anteriores; requer créditos X API ou uso via x_free_responder",
+        "configured": not _is_placeholder(x_token) or not _is_placeholder(x_bearer_token),
+        "ready": not _is_placeholder(x_token) or not _is_placeholder(x_bearer_token),
     }
 
     return status
@@ -657,6 +657,7 @@ def scan_bluesky_buyer_intents(
 def sync_catalog_to_db(db: Any) -> Dict[str, int]:
     """Ensure all verified products from real_catalog.json exist in PostgreSQL offers table."""
     from main import Offer
+    from public_catalog import _price_value
 
     catalog = load_full_catalog()
     inserted = 0
@@ -664,10 +665,7 @@ def sync_catalog_to_db(db: Any) -> Dict[str, int]:
     for item in catalog:
         oid = item["id"][:100]
         raw_price = item.get("price")
-        try:
-            price_val = float(str(raw_price).replace("R$", "").replace(".", "").replace(",", ".").strip()) if raw_price else 0.0
-        except ValueError:
-            price_val = 0.0
+        price_val = _price_value(raw_price) or 0.0
 
         existing = db.query(Offer).filter(Offer.offer_id == oid).first()
         if existing:
@@ -676,6 +674,8 @@ def sync_catalog_to_db(db: Any) -> Dict[str, int]:
             existing.image_url = (item.get("image_url") or "")[:500]
             if price_val > 0:
                 existing.price = price_val
+                existing.original_price = price_val
+                existing.commission = round(price_val * 0.12, 2)
             existing.status = "active"
             existing.updated_at = datetime.utcnow()
             updated += 1
@@ -707,15 +707,137 @@ def _bsky_post_web_url(handle: str, uri: str) -> str:
     return f"https://bsky.app/profile/{handle}/post/{post_rkey}" if post_rkey else uri
 
 
+def _format_affiliate_reply(author: str, reply_text: Optional[str], affiliate_link: str) -> str:
+    """Keep the product link and affiliate disclosure in a Bluesky-sized reply."""
+    if not affiliate_link:
+        return ""
+
+    text = (reply_text or "").strip()
+    if affiliate_link not in text:
+        text = f"Oi @{author}! Achei esta opção no Mercado Livre:\n👉 {affiliate_link}"
+    if "afiliado" not in text.casefold():
+        text = f"{text}\nLink de afiliado."
+    if len(text) > 300:
+        text = f"Oi @{author}! Veja esta opção:\n👉 {affiliate_link}\nLink de afiliado."
+    return text if len(text) <= 300 else ""
+
+
+def publish_pending_bluesky_recommendations(
+    db: Any,
+    max_replies: int = 2,
+) -> Dict[str, Any]:
+    """Publish a bounded batch of saved Bluesky recommendations."""
+    if max_replies <= 0:
+        return {"success": True, "attempted": 0, "published": 0, "failed": []}
+
+    handle = os.getenv("BSKY_HANDLE", "")
+    password = os.getenv("BSKY_APP_PASSWORD", "")
+    if _is_placeholder(handle) or _is_placeholder(password):
+        return {"success": False, "error": "missing_auth", "attempted": 0, "published": 0, "failed": []}
+
+    from atproto import Client, models
+    from main import (
+        Conversation,
+        RECOMMENDATIONS_PENDING,
+        RECOMMENDATIONS_PUBLISHED,
+        RECOMMENDATIONS_STATUS_CHANGES,
+    )
+
+    pending = (
+        db.query(Conversation)
+        .filter(
+            Conversation.channel == "bluesky",
+            Conversation.recommendation_status == "pending",
+        )
+        .order_by(Conversation.created_at.asc())
+        .limit(max_replies)
+        .all()
+    )
+    if not pending:
+        return {"success": True, "attempted": 0, "published": 0, "failed": []}
+
+    client = Client()
+    client.login(handle, password)
+
+    published = 0
+    failed = []
+    for recommendation in pending:
+        source_uri = str(recommendation.tweet_id or "")
+        reply_text = _format_affiliate_reply(
+            str(recommendation.author or "amigo"),
+            recommendation.outbound,
+            str(recommendation.affiliate_link or ""),
+        )
+        if not source_uri.startswith("at://") or not reply_text:
+            failed.append({"id": recommendation.id, "error": "invalid_source_or_offer"})
+            continue
+
+        try:
+            thread = client.app.bsky.feed.get_post_thread(
+                params={"uri": source_uri, "depth": 0}
+            )
+            source_post = getattr(getattr(thread, "thread", None), "post", None)
+            source_cid = getattr(source_post, "cid", None)
+            if not source_cid:
+                raise ValueError("source_post_cid_missing")
+
+            source_ref = models.ComAtprotoRepoStrongRef.Main(
+                uri=source_uri,
+                cid=source_cid,
+            )
+            reply_ref = models.AppBskyFeedPost.ReplyRef(
+                parent=source_ref,
+                root=source_ref,
+            )
+            result = client.send_post(text=reply_text, reply_to=reply_ref)
+            reply_uri = str(getattr(result, "uri", "") or "")
+            recommendation.outbound = reply_text
+            recommendation.recommendation_status = "published"
+            recommendation.responded = True
+            recommendation.responded_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            recommendation.response_url = _bsky_post_web_url(handle, reply_uri)
+            recommendation.x_tweet_id = reply_uri[:100] or None
+            db.commit()
+            RECOMMENDATIONS_PUBLISHED.inc()
+            RECOMMENDATIONS_STATUS_CHANGES.labels(recommendation_status="published").inc()
+            published += 1
+        except Exception as exc:
+            db.rollback()
+            logger.warning(
+                "bsky_pending_reply_failed recommendation_id=%s error=%s",
+                recommendation.id,
+                type(exc).__name__,
+            )
+            failed.append({"id": recommendation.id, "error": type(exc).__name__})
+
+    if published:
+        RECOMMENDATIONS_PENDING.set(
+            db.query(Conversation)
+            .filter(Conversation.recommendation_status == "pending")
+            .count()
+        )
+
+    return {
+        "success": not failed,
+        "attempted": len(pending),
+        "published": published,
+        "failed": failed,
+    }
+
+
 async def scan_bluesky_buyer_intents_ai(
     db: Any = None,
     queries: Optional[List[str]] = None,
     limit_per_query: int = 8,
-    auto_reply: bool = True,
+    auto_reply: bool = False,
     max_replies: int = 2,
 ) -> Dict[str, Any]:
-    """Scan Bluesky with local Ollama AI intent verification, DB logging, and safe auto-reply."""
-    from local_llm import evaluate_intent_and_match, generate_natural_reply
+    """Scan Bluesky with local Ollama AI intent verification and DB logging."""
+    from local_llm import (
+        evaluate_buyer_intent,
+        evaluate_intent_and_match,
+        generate_natural_reply,
+    )
 
     handle = os.getenv("BSKY_HANDLE", "")
     password = os.getenv("BSKY_APP_PASSWORD", "")
@@ -750,9 +872,9 @@ async def scan_bluesky_buyer_intents_ai(
             if author == handle:
                 continue
             matched = match_catalog_product(text, catalog)
-            if matched:
-                candidates.append((post, uri, author, text, matched))
+            candidates.append((post, uri, author, text, matched))
 
+    verified_intents: List[Dict[str, Any]] = []
     verified_matches: List[Dict[str, Any]] = []
     replies_sent = 0
 
@@ -760,18 +882,34 @@ async def scan_bluesky_buyer_intents_ai(
         # Skip already processed posts in DB
         if db is not None:
             from main import Conversation
-            already = db.query(Conversation).filter(Conversation.tweet_id == uri[-95:]).first()
+            already = db.query(Conversation).filter(
+                Conversation.channel == "bluesky",
+                Conversation.tweet_id == uri[-95:],
+            ).first()
             if already:
                 continue
 
-        ai_eval = await evaluate_intent_and_match(text, matched)
-        if not (ai_eval.get("real_intent") and ai_eval.get("product_match")):
+        ai_eval = (
+            await evaluate_intent_and_match(text, matched)
+            if matched
+            else await evaluate_buyer_intent(text)
+        )
+        if not ai_eval.get("real_intent"):
             continue
 
-        reply_text = await generate_natural_reply(author, text, matched, max_chars=295)
+        has_product_match = bool(matched and ai_eval.get("product_match"))
+        reply_text = (
+            _format_affiliate_reply(
+                author,
+                await generate_natural_reply(author, text, matched, max_chars=270),
+                str(matched["url"]),
+            )
+            if has_product_match
+            else None
+        )
         replied = False
         reply_url = None
-        if auto_reply and replies_sent < max_replies:
+        if has_product_match and auto_reply and replies_sent < max_replies:
             try:
                 ref = models.ComAtprotoRepoStrongRef.Main(uri=post.uri, cid=post.cid)
                 reply_ref = models.AppBskyFeedPost.ReplyRef(parent=ref, root=ref)
@@ -789,17 +927,23 @@ async def scan_bluesky_buyer_intents_ai(
                 lead_id=f"bsky_{author}"[:100],
                 tweet_id=uri[-95:],
                 author=author[:100],
-                offer_id=matched["id"][:100],
-                intent_product=text[:290],
-                match_title=matched["title"][:290],
-                affiliate_link=matched["url"][:490],
-                recommendation_status="published" if replied else "pending",
+                offer_id=str(matched["id"])[:100] if has_product_match else None,
+                intent_product=text[:290] if has_product_match else None,
+                match_title=str(matched["title"])[:290] if has_product_match else None,
+                affiliate_link=str(matched["url"])[:490] if has_product_match else None,
+                recommendation_status=(
+                    "published" if replied else "pending"
+                ) if has_product_match else "detected",
                 response_url=reply_url,
                 channel="bluesky",
                 inbound=text,
                 outbound=reply_text,
                 stage=2 if replied else 1,
-                tracking_code=(matched.get("tracking_code") or "ml_bsky_alaizaguirre")[:100],
+                tracking_code=(
+                    str(matched.get("tracking_code") or "ml_bsky_alaizaguirre")[:100]
+                    if has_product_match
+                    else None
+                ),
                 response_time_sec=5,
                 responded=replied,
                 responded_at=datetime.utcnow() if replied else None,
@@ -807,41 +951,234 @@ async def scan_bluesky_buyer_intents_ai(
             )
             db.add(conv)
             db.commit()
-            record_event(
-                event_type="recommendation",
-                title=f"Bluesky {'Respondido' if replied else 'Detectado'} (@{author})",
-                description=matched["title"][:200],
-                details={"author": author, "product": matched["title"], "link": matched["url"], "reply_url": reply_url},
-                tracking_code=conv.tracking_code,
-                db_session=db,
-            )
+            if has_product_match:
+                record_event(
+                    event_type="recommendation",
+                    title=f"Bluesky {'Respondido' if replied else 'Detectado'} (@{author})",
+                    description=str(matched["title"])[:200],
+                    details={
+                        "author": author,
+                        "product": matched["title"],
+                        "link": matched["url"],
+                        "reply_url": reply_url,
+                    },
+                    tracking_code=conv.tracking_code,
+                    db_session=db,
+                )
 
-        verified_matches.append({
+        intent = {
             "author": author,
             "uri": uri,
             "text": text[:200],
-            "matched_product": matched["title"],
-            "affiliate_url": matched["url"],
+            "matched_product": matched["title"] if has_product_match else None,
+            "affiliate_url": matched["url"] if has_product_match else None,
             "ai_model": ai_eval.get("ai_model"),
             "ai_reason": ai_eval.get("reason"),
-            "reply_text": reply_text,
+            "reply_text": reply_text if has_product_match else None,
             "replied": replied,
             "reply_url": reply_url,
-        })
+        }
+        verified_intents.append(intent)
+        if has_product_match:
+            verified_matches.append(intent)
 
     return {
         "success": True,
         "catalog_count": len(catalog),
         "candidates_checked": len(candidates),
+        "intents_found": len(verified_intents),
+        "new_intents": len(verified_intents),
+        "verified_intents": verified_intents,
         "verified_matches": len(verified_matches),
         "replies_sent": replies_sent,
         "matches": verified_matches,
     }
 
 
+async def scan_threads_buyer_intents_ai(
+    db: Any,
+    queries: Optional[List[str]] = None,
+    limit_per_query: int = 8,
+) -> Dict[str, Any]:
+    """Search public Threads posts and persist verified purchase intents without replying."""
+    from local_llm import (
+        evaluate_buyer_intent,
+        evaluate_intent_and_match,
+        generate_natural_reply,
+    )
+
+    token = os.getenv("THREADS_ACCESS_TOKEN", "")
+    handle = os.getenv("THREADS_USER_ID", "")
+    if _is_placeholder(token) or _is_placeholder(handle):
+        return {"success": False, "error": "missing_auth"}
+
+    catalog = load_full_catalog()
+    search_queries = queries or [
+        "onde comprar",
+        "quero comprar",
+        "preciso comprar",
+        "alguém indica",
+        "recomendação de compra",
+    ]
+    fields = "id,text,permalink,timestamp,username,is_reply"
+    posts_by_id: Dict[str, Dict[str, Any]] = {}
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        try:
+            profile_response = await client.get(
+                "https://graph.threads.com/v1.0/me",
+                params={"fields": "id,username", "access_token": token},
+            )
+        except httpx.HTTPError as exc:
+            logger.warning("threads_profile_check_failed error=%s", type(exc).__name__)
+            return {"success": False, "error": f"threads_request_failed:{type(exc).__name__}"}
+
+        if profile_response.is_error:
+            return {
+                "success": False,
+                "error": "threads_auth_or_basic_permission_required",
+            }
+        profile = profile_response.json()
+        if str(profile.get("id") or "") != handle:
+            return {"success": False, "error": "threads_user_id_mismatch"}
+        own_username = str(profile.get("username") or "").lower()
+
+        for query in search_queries:
+            try:
+                response = await client.get(
+                    "https://graph.threads.com/v1.0/keyword_search",
+                    params={
+                        "q": query,
+                        "search_type": "RECENT",
+                        "fields": fields,
+                        "limit": min(max(limit_per_query, 1), 100),
+                        "access_token": token,
+                    },
+                )
+            except httpx.HTTPError as exc:
+                logger.warning("threads_intent_search_failed error=%s", type(exc).__name__)
+                return {"success": False, "error": f"threads_request_failed:{type(exc).__name__}"}
+
+            if response.status_code in {400, 403}:
+                return {
+                    "success": False,
+                    "error": "threads_keyword_search_permission_required",
+                }
+            if response.is_error:
+                return {
+                    "success": False,
+                    "error": f"threads_api_http_{response.status_code}",
+                }
+
+            for post in response.json().get("data", []):
+                post_id = str(post.get("id") or "")
+                text = str(post.get("text") or "")
+                if post_id and text:
+                    posts_by_id.setdefault(post_id, post)
+
+    candidates = []
+    for post_id, post in posts_by_id.items():
+        text = str(post.get("text") or "")
+        if str(post.get("username") or "").lower() == own_username:
+            continue
+        matched = match_catalog_product(text, catalog)
+        candidates.append((post_id, post, text, matched))
+
+    verified_intents = []
+    verified_matches = []
+    for post_id, post, text, matched in candidates:
+        from main import Conversation
+
+        if db.query(Conversation).filter(
+            Conversation.channel == "threads",
+            Conversation.tweet_id == post_id,
+        ).first():
+            continue
+
+        author = str(post.get("username") or "unknown")
+        ai_eval = (
+            await evaluate_intent_and_match(text, matched)
+            if matched
+            else await evaluate_buyer_intent(text)
+        )
+        if not ai_eval.get("real_intent"):
+            continue
+
+        has_product_match = bool(matched and ai_eval.get("product_match"))
+        reply_text = (
+            await generate_natural_reply(author, text, matched, max_chars=500)
+            if has_product_match
+            else None
+        )
+        conversation = Conversation(
+            lead_id=f"threads_{author}"[:100],
+            tweet_id=post_id[:100],
+            author=author[:100],
+            offer_id=str(matched["id"])[:100] if has_product_match else None,
+            intent_product=text[:290] if has_product_match else None,
+            match_title=str(matched["title"])[:290] if has_product_match else None,
+            affiliate_link=str(matched["url"])[:490] if has_product_match else None,
+            recommendation_status="pending" if has_product_match else "detected",
+            response_url=str(post.get("permalink") or "")[:500],
+            channel="threads",
+            inbound=text,
+            outbound=reply_text,
+            stage=1,
+            tracking_code=(
+                str(matched.get("tracking_code") or "ml_threads_alaizaguirre")[:100]
+                if has_product_match
+                else None
+            ),
+            response_time_sec=5,
+            responded=False,
+        )
+        db.add(conversation)
+        db.commit()
+        if has_product_match:
+            from notifier import record_event
+
+            record_event(
+                event_type="recommendation",
+                title=f"Threads intenção detectada (@{author})",
+                description=str(matched["title"])[:200],
+                details={
+                    "author": author,
+                    "product": matched["title"],
+                    "link": matched["url"],
+                    "source_url": post.get("permalink"),
+                },
+                tracking_code=conversation.tracking_code,
+                db_session=db,
+            )
+
+        intent = {
+            "id": post_id,
+            "author": author,
+            "text": text[:200],
+            "matched_product": matched["title"] if has_product_match else None,
+            "affiliate_url": matched["url"] if has_product_match else None,
+            "source_url": post.get("permalink"),
+            "ai_model": ai_eval.get("ai_model"),
+        }
+        verified_intents.append(intent)
+        if has_product_match:
+            verified_matches.append(intent)
+
+    return {
+        "success": True,
+        "candidates_checked": len(candidates),
+        "intents_found": len(verified_intents),
+        "new_intents": len(verified_intents),
+        "verified_intents": verified_intents,
+        "verified_matches": len(verified_matches),
+        "matches": verified_matches,
+    }
+
+
 async def run_multi_social_automation(
     db: Any,
-    auto_reply_bluesky: bool = True,
+    auto_reply_bluesky: bool = False,
+    publish_pending_bluesky: bool = False,
     publish_catalog_offer: bool = True,
 ) -> Dict[str, Any]:
     """Full automated cycle: sync catalog, check Ollama/channels, scan intents, and publish."""
@@ -857,12 +1194,19 @@ async def run_multi_social_automation(
     ]
 
     bsky_scan = None
+    bsky_recommendations = None
     if "bluesky" in ready_channels:
         bsky_scan = await scan_bluesky_buyer_intents_ai(
             db=db,
             auto_reply=auto_reply_bluesky,
             max_replies=2,
         )
+        if publish_pending_bluesky:
+            already_replied = int((bsky_scan or {}).get("replies_sent", 0))
+            bsky_recommendations = publish_pending_bluesky_recommendations(
+                db,
+                max_replies=max(0, 2 - already_replied),
+            )
 
     published_offer = None
     if publish_catalog_offer and ready_channels:
@@ -888,6 +1232,7 @@ async def run_multi_social_automation(
         "ollama": ollama,
         "ready_channels": ready_channels,
         "bluesky_scan": bsky_scan,
+        "bluesky_recommendations": bsky_recommendations,
         "published_offer": published_offer,
     }
 

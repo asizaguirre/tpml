@@ -41,6 +41,7 @@ from x_buyer_agent import (
     build_catalog_search_queries,
     load_config,
     XIntentProcessRequest,
+    XSearchError,
     search_x_any_buyer_intent,
     process_x_dynamic_pipeline,
     find_best_ml_product
@@ -161,7 +162,7 @@ class Offer(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 class Lead(Base):
-    __tablename__ = "leads"
+    __tablename__ = "legacy_leads"
     id = Column(Integer, primary_key=True, index=True)
     lead_id = Column(String(100), unique=True, index=True)
     name = Column(String(200))
@@ -173,7 +174,7 @@ class Lead(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 class Conversation(Base):
-    __tablename__ = "conversations"
+    __tablename__ = "legacy_conversations"
     id = Column(Integer, primary_key=True, index=True)
     lead_id = Column(String(100), index=True)
     tweet_id = Column(String(100), index=True)  # ID do tweet original
@@ -276,18 +277,18 @@ def _ensure_dashboard_schema():
         "response_url": "VARCHAR(500)",
     }
     table_names = __import__("sqlalchemy").inspect(engine).get_table_names()
-    if "conversations" not in table_names:
+    if "legacy_conversations" not in table_names:
         return
     with engine.begin() as connection:
         for name, sql_type in additions.items():
             connection.execute(
                 __import__("sqlalchemy").text(
-                    f"ALTER TABLE conversations ADD COLUMN IF NOT EXISTS {name} {sql_type}"
+                    f"ALTER TABLE legacy_conversations ADD COLUMN IF NOT EXISTS {name} {sql_type}"
                 )
             )
         connection.execute(
             __import__("sqlalchemy").text(
-                "UPDATE conversations SET recommendation_status = "
+                "UPDATE legacy_conversations SET recommendation_status = "
                 "CASE WHEN responded = TRUE THEN 'published' ELSE 'pending' END "
                 "WHERE recommendation_status IS NULL AND channel = 'twitter'"
             )
@@ -313,12 +314,21 @@ def _ensure_default_agents():
             ("soldier-intent-bluesky", "Soldado Descoberta Bluesky (Ollama)", "soldier", "buyer_intent", "sergeant-intent",
              "Monitora posts recentes em PT-BR no Bluesky com IA local (llama3.1:8b) buscando intenções reais de compra."),
             ("soldier-intent-social", "Soldado Descoberta Multi-Redes", "soldier", "buyer_intent", "sergeant-intent",
-             "Monitora X, Telegram, Meta e Threads conforme credenciais ativas no .env."),
+             "Busca intenções públicas no X, Bluesky e Threads quando conectados e autorizados; os demais canais não estão habilitados para busca pública neste sistema."),
             ("soldier-catalog-sync", "Soldado Catálogo ML Afiliado", "soldier", "product_catalog", "sergeant-catalog",
              "Sincroniza os 51+ produtos verificados de real_catalog.json com links matt_tool=88001558 para todas as redes."),
             ("soldier-matching-ai", "Soldado Matching & Resposta (Ollama)", "soldier", "product_matching", "sergeant-matching",
-             "Usa IA local (qwen3:8b) para validar match com o catálogo ML e responder/publicar automaticamente nas redes ativas."),
+             "Usa IA local (qwen3:8b) para validar correspondências e preparar recomendações para aprovação; não responde automaticamente."),
         ]
+        legacy_instructions = {
+            "soldier-intent-social": {
+                "Monitora X, Telegram, Meta e Threads conforme credenciais ativas no .env.",
+                "Busca intenções no X e Bluesky quando conectados; os demais canais ainda não têm integração de leitura.",
+            },
+            "soldier-matching-ai": {
+                "Usa IA local (qwen3:8b) para validar match com o catálogo ML e responder/publicar automaticamente nas redes ativas.",
+            },
+        }
         for agent_id, name, role, specialty, parent_id, instructions in defaults:
             exists = db.query(AgentRole).filter(AgentRole.agent_id == agent_id).first()
             if not exists:
@@ -326,6 +336,8 @@ def _ensure_default_agents():
                     agent_id=agent_id, name=name, role=role, specialty=specialty,
                     parent_agent_id=parent_id, instructions=instructions,
                 ))
+            elif exists.instructions in legacy_instructions.get(agent_id, set()):
+                exists.instructions = instructions
         db.commit()
     finally:
         db.close()
@@ -486,7 +498,7 @@ async def lifespan(app: FastAPI):
     _ensure_default_agents()
     logger.info("database_initialized")
 
-    # Agents monitor published offers and buyer intent; publication stays manual.
+    # The scheduled cycle publishes verified Bluesky recommendations and catalog offers.
     try:
         scheduler.remove_all_jobs()
         scheduler.add_job(
@@ -1273,6 +1285,38 @@ async def twitter_oauth2_callback(code: str, state: Optional[str] = None):
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 # ==================== X (TWITTER) SOCIAL BUYER AGENT ====================
+def _save_detected_x_intent(db: Session, post: Dict[str, Any]) -> Dict[str, Any]:
+    tweet_id = str(post.get("tweet_id") or "")
+    author = str(post.get("author") or "unknown").lstrip("@")
+    existing = db.query(Conversation).filter(
+        Conversation.channel == "twitter",
+        Conversation.tweet_id == tweet_id,
+        Conversation.author == author,
+    ).first()
+    if existing:
+        return {"success": True, "has_intent": True, "skipped": True}
+
+    conversation = Conversation(
+        lead_id=f"x_{author}_{tweet_id or 'unknown'}"[:100],
+        tweet_id=tweet_id[:100],
+        author=author[:100],
+        intent_product=str(post.get("intent_product") or "")[:290] or None,
+        recommendation_status="detected",
+        channel="twitter",
+        inbound=str(post.get("text") or ""),
+        stage=1,
+        responded=False,
+    )
+    db.add(conversation)
+    db.commit()
+    return {
+        "success": True,
+        "has_intent": True,
+        "skipped": False,
+        "recommendation_status": "detected",
+    }
+
+
 @app.post("/v1/social/x/process-intent")
 async def process_x_intent(
     req: XIntentProcessRequest,
@@ -1357,6 +1401,27 @@ async def process_x_intent(
             Conversation.author == req.author.lstrip("@"),
         ).first()
         if existing_convo:
+            if existing_convo.recommendation_status == "detected":
+                existing_convo.offer_id = offer_id
+                existing_convo.intent_product = prod_name
+                existing_convo.match_title = offer_title
+                existing_convo.affiliate_link = affiliate_link
+                existing_convo.recommendation_status = "pending"
+                existing_convo.response_url = build_x_web_intent_url(
+                    reply_text, req.tweet_id
+                )
+                existing_convo.outbound = reply_text
+                existing_convo.tracking_code = tracking_code
+                db.commit()
+                return {
+                    "success": True,
+                    "has_intent": True,
+                    "skipped": False,
+                    "recommendation_status": "pending",
+                    "tweet_id": req.tweet_id,
+                    "product_detected": prod_name,
+                    "affiliate_link": affiliate_link,
+                }
             return {
                 "success": True, "has_intent": True, "skipped": True,
                 "reason": "already_tracked", "tweet_id": req.tweet_id,
@@ -1640,16 +1705,15 @@ async def list_agent_recommendations(
     status: str = "pending", limit: int = 100,
     db: Session = Depends(get_db), api_key: str = Depends(verify_api_key)
 ):
-    if status not in {"pending", "published", "archived", "all"}:
+    if status not in {"pending", "published", "archived", "detected", "all"}:
         raise HTTPException(400, "status inválido")
-    query = db.query(Conversation).filter(Conversation.channel == "twitter")
-    if status == "all":
-        query = query.filter(Conversation.recommendation_status.isnot(None))
-    else:
+    query = db.query(Conversation).filter(Conversation.recommendation_status.isnot(None))
+    if status != "all":
         query = query.filter(Conversation.recommendation_status == status)
     records = query.order_by(Conversation.created_at.desc()).limit(max(1, min(limit, 500))).all()
     return {"recommendations": [
-        {"id": c.id, "tweet_id": c.tweet_id, "author": c.author,
+        {"id": c.id, "tweet_id": c.tweet_id, "source_id": c.tweet_id,
+         "channel": c.channel, "can_publish": c.channel == "twitter", "author": c.author,
          "inbound": c.inbound, "product": c.intent_product or c.match_title,
          "offer_id": c.offer_id, "affiliate_link": c.affiliate_link,
          "tracking_code": c.tracking_code, "reply_text": c.outbound,
@@ -1671,6 +1735,8 @@ async def publish_agent_recommendation(
     ).with_for_update().first()
     if not recommendation:
         raise HTTPException(404, "Oportunidade pendente não encontrada ou já tratada")
+    if recommendation.channel != "twitter":
+        raise HTTPException(400, "A publicação manual ainda não está disponível para este canal")
     if not req.confirm_new_recommendation:
         raise HTTPException(400, "Confirme que esta recomendação nova não foi publicada anteriormente")
     if not recommendation.tweet_id or recommendation.tweet_id.startswith("mock_"):
@@ -1736,24 +1802,37 @@ async def scan_x_buyer_intents_real(
     db: Session = Depends(get_db),
     api_key: str = Depends(verify_api_key)
 ):
-    """
-    Busca tweets REAIS no X (Twitter) via API v2 Recent Search,
-    filtra por intenção de compra + match no catálogo comissionado,
-    e dispara respostas automáticas com link de afiliado.
-
-    Requer: X_BEARER_TOKEN configurado (OAuth 2.0 App-only ou User Token)
-    """
-    max_tweets = req.max_tweets if req else 20
-    max_per_query = req.max_tweets_per_query if req else 5
-    tweets = await search_x_buyer_intents_real(
-        max_tweets_per_query=max_per_query, max_total_tweets=max_tweets
+    """Find public buyer intents; only catalog matches become recommendations."""
+    max_tweets = req.max_tweets if req and req.max_tweets is not None else 20
+    max_per_query = (
+        req.max_tweets_per_query
+        if req and req.max_tweets_per_query is not None
+        else 5
     )
+    try:
+        tweets = await search_x_buyer_intents_real(
+            max_tweets_per_query=max_per_query,
+            max_total_tweets=max_tweets,
+            include_unmatched=True,
+        )
+    except XSearchError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"channel": "x_twitter", "error": exc.code},
+        ) from exc
+
     processed = []
     for tweet in tweets:
-        proc_req = XIntentProcessRequest(
-            tweet_id=tweet["tweet_id"], author=tweet["author"], text=tweet["text"], auto_reply=False
-        )
-        processed.append(await process_x_intent(proc_req, db, api_key))
+        if tweet.get("catalog_matched"):
+            proc_req = XIntentProcessRequest(
+                tweet_id=tweet["tweet_id"],
+                author=tweet["author"],
+                text=tweet["text"],
+                auto_reply=False,
+            )
+            processed.append(await process_x_intent(proc_req, db, api_key))
+        else:
+            processed.append(_save_detected_x_intent(db, tweet))
     return {
         "success": True,
         "total_scanned": len(tweets),
@@ -1761,7 +1840,134 @@ async def scan_x_buyer_intents_real(
         "processed_items": processed,
         "results": processed,
         "auto_reply": False,
-        "message": "Oportunidades salvas para revisão do comandante; nenhuma resposta foi publicada.",
+        "message": "Intenções confirmadas salvas; somente produtos compatíveis viram oportunidades.",
+    }
+
+
+@app.post("/v1/social/intents/scan")
+async def scan_registered_social_intents(
+    db: Session = Depends(get_db),
+    api_key: str = Depends(verify_api_key),
+):
+    """Scan supported connected networks for purchase intents without publishing replies."""
+    from social_publisher import (
+        check_all_channels_status,
+        scan_bluesky_buyer_intents_ai,
+        scan_threads_buyer_intents_ai,
+    )
+
+    channel_status = await check_all_channels_status()
+    scanned_channels = []
+    unsupported_channels = [
+        channel
+        for channel, status in channel_status.items()
+        if status.get("ready") and channel not in {"x_twitter", "bluesky", "threads"}
+    ]
+    failed_channels = []
+    total_intents_found = 0
+    new_intents = 0
+
+    if channel_status.get("x_twitter", {}).get("ready"):
+        try:
+            posts = await search_x_buyer_intents_real(
+                max_tweets_per_query=3,
+                max_total_tweets=20,
+                include_unmatched=True,
+            )
+            processed = []
+            for post in posts:
+                if post.get("catalog_matched"):
+                    request = XIntentProcessRequest(
+                        tweet_id=post["tweet_id"],
+                        author=post["author"],
+                        text=post["text"],
+                        auto_reply=False,
+                    )
+                    processed.append(await process_x_intent(request, db, api_key))
+                else:
+                    processed.append(_save_detected_x_intent(db, post))
+
+            x_intents = sum(bool(item.get("has_intent")) for item in processed)
+            x_new_intents = sum(
+                bool(item.get("has_intent")) and not item.get("skipped")
+                for item in processed
+            )
+            total_intents_found += x_intents
+            new_intents += x_new_intents
+            scanned_channels.append({
+                "channel": "x_twitter",
+                "posts_checked": len(posts),
+                "intents_found": x_intents,
+                "new_intents": x_new_intents,
+            })
+        except XSearchError as exc:
+            failed_channels.append({
+                "channel": "x_twitter",
+                "error": exc.code,
+            })
+
+    if channel_status.get("bluesky", {}).get("ready"):
+        bluesky = await scan_bluesky_buyer_intents_ai(
+            db=db,
+            limit_per_query=8,
+            auto_reply=False,
+            max_replies=0,
+        )
+        if not bluesky.get("success"):
+            raise HTTPException(
+                status_code=503,
+                detail="A busca de intenções no Bluesky falhou.",
+            )
+        bluesky_intents = int(
+            bluesky.get("intents_found", bluesky.get("verified_matches", 0))
+        )
+        bluesky_new = int(bluesky.get("new_intents", bluesky_intents))
+        total_intents_found += bluesky_intents
+        new_intents += bluesky_new
+        scanned_channels.append({
+            "channel": "bluesky",
+            "posts_checked": int(bluesky.get("candidates_checked", 0)),
+            "intents_found": bluesky_intents,
+            "new_intents": bluesky_new,
+        })
+
+    if channel_status.get("threads", {}).get("ready"):
+        threads = await scan_threads_buyer_intents_ai(db=db)
+        if threads.get("success"):
+            threads_intents = int(
+                threads.get("intents_found", threads.get("verified_matches", 0))
+            )
+            threads_new = int(threads.get("new_intents", threads_intents))
+            total_intents_found += threads_intents
+            new_intents += threads_new
+            scanned_channels.append({
+                "channel": "threads",
+                "posts_checked": int(threads.get("candidates_checked", 0)),
+                "intents_found": threads_intents,
+                "new_intents": threads_new,
+            })
+        else:
+            failed_channels.append({
+                "channel": "threads",
+                "error": threads.get("error", "threads_search_failed"),
+            })
+
+    if not scanned_channels:
+        if failed_channels:
+            raise HTTPException(status_code=502, detail=failed_channels)
+        raise HTTPException(
+            status_code=400,
+            detail="Nenhuma rede conectada com busca pública de intenções disponível (X, Bluesky ou Threads).",
+        )
+
+    return {
+        "success": True,
+        "scanned_channels": scanned_channels,
+        "unsupported_channels": unsupported_channels,
+        "failed_channels": failed_channels,
+        "total_intents_found": total_intents_found,
+        "new_intents": new_intents,
+        "auto_reply": False,
     }
 
 
@@ -2176,14 +2382,23 @@ async def scheduled_x_buyer_job():
                 logger.info("scheduled_x_scan_skipped", reason="X_BEARER_TOKEN não configurado")
                 return
 
-            tweets = await search_x_buyer_intents_real(max_tweets_per_query=3, max_total_tweets=20)
+            tweets = await search_x_buyer_intents_real(
+                max_tweets_per_query=3,
+                max_total_tweets=20,
+                include_unmatched=True,
+            )
             created = 0
             for tweet in tweets:
-                req = XIntentProcessRequest(
-                    tweet_id=tweet["tweet_id"], author=tweet["author"], text=tweet["text"],
-                    auto_reply=False,
-                )
-                result = await process_x_intent(req, db, API_KEY)
+                if tweet.get("catalog_matched"):
+                    req = XIntentProcessRequest(
+                        tweet_id=tweet["tweet_id"],
+                        author=tweet["author"],
+                        text=tweet["text"],
+                        auto_reply=False,
+                    )
+                    result = await process_x_intent(req, db, API_KEY)
+                else:
+                    result = _save_detected_x_intent(db, tweet)
                 created += int(bool(result.get("has_intent") and not result.get("skipped")))
 
             logger.info("scheduled_x_scan_completed", total=len(tweets), intents=created)
@@ -2194,13 +2409,22 @@ async def scheduled_x_buyer_job():
 
 
 async def scheduled_multi_social_job():
-    """Run multi-social buyer-intent scan, local Ollama matching, and catalog publishing."""
+    """Scan social intents and automatically publish a bounded batch of Bluesky recommendations."""
     try:
         from social_publisher import run_multi_social_automation
         db = SessionLocal()
         try:
-            res = await run_multi_social_automation(db=db, auto_reply_bluesky=True, publish_catalog_offer=True)
-            logger.info("scheduled_multi_social_completed", ready_channels=res.get("ready_channels"))
+            res = await run_multi_social_automation(
+                db=db,
+                auto_reply_bluesky=False,
+                publish_pending_bluesky=True,
+                publish_catalog_offer=True,
+            )
+            logger.info(
+                "scheduled_multi_social_completed",
+                ready_channels=res.get("ready_channels"),
+                bluesky_recommendations=res.get("bluesky_recommendations"),
+            )
         finally:
             db.close()
     except Exception as exc:
@@ -2342,7 +2566,7 @@ async def log_alerts(
 
 # ==================== OPERATIONAL DASHBOARDS ====================
 DASHBOARD_HTML_PATH = "/app/templates/dashboard.html"
-AGENTS_DASHBOARD_PATH = "/app/dashboard-agents.html"
+AGENTS_DASHBOARD_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard-agents.html")
 
 @app.get("/", response_class=HTMLResponse)
 @app.get("/dashboard", response_class=HTMLResponse)
@@ -2366,7 +2590,7 @@ async def serve_agents_dashboard():
 @app.get("/v1/dashboard/stats")
 async def get_dashboard_stats(db: Session = Depends(get_db)):
     """Retorna contadores de métricas consolidados para o painel."""
-    total_recs = db.query(Conversation).filter(Conversation.channel == "twitter").count()
+    total_recs = db.query(Conversation).filter(Conversation.recommendation_status.isnot(None)).count()
     total_clicks = db.query(LinkClick).count()
     revenue_sum = db.query(PaymentHistory).filter(PaymentHistory.status == "CLOSED_WON").all()
     total_rev = sum(p.net_amount or 0.0 for p in revenue_sum)
@@ -2542,10 +2766,8 @@ async def import_affiliate_links(
                     
                     m_p = re.search(r'R\$\s*([\d\.,]+)', title)
                     if m_p:
-                        try:
-                            price = float(m_p.group(1).replace(".", "").replace(",", "."))
-                        except ValueError:
-                            pass
+                        from public_catalog import _price_value
+                        price = _price_value(m_p.group(1)) or 0.0
             except Exception as e:
                 logger.warning(f"Erro ao resolver link {u_clean}: {e}")
 

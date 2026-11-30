@@ -611,6 +611,12 @@ def build_oauth1_header(
 
 # ==================== X API v2 SEARCH (REAL TWEETS) ====================
 
+class XSearchError(RuntimeError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
 def build_catalog_search_queries() -> List[str]:
     """
     Gera queries de busca otimizadas baseadas no catálogo real de produtos.
@@ -625,14 +631,6 @@ def build_catalog_search_queries() -> List[str]:
             kw_clean = kw.lower().strip()
             if len(kw_clean) >= 3:  # Ignorar palavras muito curtas
                 all_keywords.add(kw_clean)
-
-    # Termos de intenção de compra em português
-    intent_terms = [
-        "onde comprar", "onde acho", "onde encontro", "alguém indica",
-        "alguém recomenda", "quero comprar", "preciso comprar",
-        "qual comprar", "melhor preço", "onde vende", "link de compra",
-        "indicação", "recomendação", "vale a pena comprar"
-    ]
 
     # Priorizar palavras-chave mais específicas (produtos reais do catálogo)
     priority_keywords = [
@@ -675,32 +673,28 @@ def build_catalog_search_queries() -> List[str]:
     ]
 
     # Filtrar keywords do catálogo que estão na lista de prioridade
-    catalog_keywords = [kw for kw in all_keywords if any(pk in kw for pk in priority_keywords)]
+    catalog_keywords = sorted(
+        kw for kw in all_keywords if any(pk in kw for pk in priority_keywords)
+    )
 
     # Se não tiver keywords prioritárias, usar as top 20 do catálogo
     if not catalog_keywords:
-        catalog_keywords = list(all_keywords)[:20]
+        catalog_keywords = sorted(all_keywords)[:20]
 
-    # Construir queries: combinar intenção + produto
-    queries = []
+    # Keep broad intent searches ahead of catalog-specific queries so they are
+    # not cut off by the request limit.
+    queries = [
+        '"quero comprar"',
+        '"preciso comprar"',
+        '"onde comprar"',
+        '"alguém indica"',
+        '"melhor preço"',
+    ]
+    queries.extend(
+        f'"quero comprar" {keyword}' for keyword in catalog_keywords[:7]
+    )
 
-    # 1. Queries diretas: "onde comprar [produto]"
-    for kw in catalog_keywords[:15]:  # Top 15 produtos
-        for intent in ["onde comprar", "alguém indica", "quero comprar", "preciso comprar"]:
-            queries.append(f'{intent} {kw}')
-
-    # 2. Queries mais amplas: apenas o produto + termos de compra
-    for kw in catalog_keywords[:10]:
-        queries.append(f'{kw} comprar')
-        queries.append(f'{kw} preço')
-        queries.append(f'{kw} promoção')
-
-    # 3. Queries de intenção genérica (fallback)
-    for intent in intent_terms[:5]:
-        queries.append(intent)
-
-    # Remover duplicatas e limitar
-    unique_queries = list(dict.fromkeys(queries))[:25]
+    unique_queries = list(dict.fromkeys(queries))[:20]
 
     return unique_queries
 
@@ -713,15 +707,14 @@ async def search_x_recent_tweets(
 ) -> List[Dict[str, Any]]:
     """
     Busca tweets recentes no X usando a API v2 (Recent Search).
-    Requer Bearer Token (OAuth 2.0 App-only) ou User Token.
-    Se credits depleted (402) e allow_mock_fallback=True, retorna mock data para desenvolvimento.
+    Erros de autenticação, cota e transporte são retornados como XSearchError.
     """
     cfg = load_config()
     token = bearer_token or os.getenv("X_BEARER_TOKEN") or cfg.get("x_bearer_token")
 
     if not token:
         logger.warning("X_BEARER_TOKEN não configurado - não é possível buscar tweets reais")
-        return []
+        raise XSearchError("missing_auth")
 
     # Endpoint de busca recente (últimos 7 dias)
     url = "https://api.twitter.com/2/tweets/search/recent"
@@ -744,22 +737,24 @@ async def search_x_recent_tweets(
             resp = await client.get(url, params=params, headers=headers)
 
             if resp.status_code == 429:
-                logger.warning(f"Rate limit atingido na busca X: {query}")
-                return []
+                logger.warning("X recent search rate limit reached")
+                raise XSearchError("rate_limited")
 
             if resp.status_code == 402:
                 # Credits depleted - free tier limit reached
                 error_data = resp.json()
-                if "credits depleted" in error_data.get("detail", "").lower():
-                    logger.warning(f"X API credits depleted (plano gratuito excedido). Query: {query}")
+                detail = str(error_data.get("detail") or "").lower()
+                if "credits depleted" in detail:
+                    logger.warning("X API credits depleted")
                     if allow_mock_fallback:
                         logger.info("Retornando dados mock para desenvolvimento/teste")
                         return _generate_mock_tweets_for_query(query, max_results)
-                return []
+                    raise XSearchError("credits_exhausted")
+                raise XSearchError("http_402")
 
             if resp.status_code != 200:
-                logger.error(f"Erro na busca X ({resp.status_code}): {resp.text}")
-                return []
+                logger.error("X recent search failed with HTTP %s", resp.status_code)
+                raise XSearchError(f"http_{resp.status_code}")
 
             data = resp.json()
             tweets = data.get("data", [])
@@ -782,9 +777,9 @@ async def search_x_recent_tweets(
             logger.info(f"Busca X: '{query}' -> {len(results)} tweets encontrados")
             return results
 
-    except Exception as e:
-        logger.error(f"Exceção na busca X para '{query}': {e}")
-        return []
+    except httpx.HTTPError as exc:
+        logger.error("X recent search request failed: %s", type(exc).__name__)
+        raise XSearchError("request_failed") from exc
 
 
 def _generate_mock_tweets_for_query(query: str, max_results: int = 5) -> List[Dict[str, Any]]:
@@ -903,11 +898,12 @@ def _generate_mock_tweets_for_query(query: str, max_results: int = 5) -> List[Di
 
 async def search_x_buyer_intents_real(
     max_tweets_per_query: int = 5,
-    max_total_tweets: int = 50
+    max_total_tweets: int = 50,
+    include_unmatched: bool = False,
 ) -> List[Dict[str, Any]]:
     """
-    Busca tweets reais no X com intenção de compra relacionada ao catálogo.
-    Retorna lista de tweets processados prontos para o pipeline.
+    Busca posts reais com intenção de compra. Sem correspondência de catálogo,
+    os posts só são incluídos quando include_unmatched está ativo.
     """
     queries = build_catalog_search_queries()
     all_tweets = []
@@ -917,7 +913,11 @@ async def search_x_buyer_intents_real(
         if len(all_tweets) >= max_total_tweets:
             break
 
-        tweets = await search_x_recent_tweets(query, max_results=max_tweets_per_query)
+        tweets = await search_x_recent_tweets(
+            query,
+            max_results=max_tweets_per_query,
+            allow_mock_fallback=False,
+        )
 
         for tweet in tweets:
             tweet_id = tweet["tweet_id"]
@@ -930,15 +930,18 @@ async def search_x_buyer_intents_real(
             if not intent:
                 continue
 
-            # Verificar se o produto detectado tem match no catálogo
+            # Keep non-catalog intents available to the dashboard without
+            # turning them into product recommendations.
             product_name = intent["product_name"]
             match = match_real_catalog(product_name)
-            if not match:
-                # Produto não está no nosso catálogo comissionado - pular
+            if not match and not include_unmatched:
                 logger.debug(f"Produto '{product_name}' não encontrado no catálogo comissionado")
                 continue
 
-            all_tweets.append(tweet)
+            discovered = dict(tweet)
+            discovered["intent_product"] = product_name
+            discovered["catalog_matched"] = bool(match)
+            all_tweets.append(discovered)
 
             if len(all_tweets) >= max_total_tweets:
                 break
@@ -946,7 +949,7 @@ async def search_x_buyer_intents_real(
         # Pequena pausa entre queries para não estourar rate limit
         await asyncio.sleep(0.5)
 
-    logger.info(f"Total de tweets com intenção + match no catálogo: {len(all_tweets)}")
+    logger.info("X purchase intents discovered: %s", len(all_tweets))
     return all_tweets
 
 

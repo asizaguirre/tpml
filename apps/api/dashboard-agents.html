@@ -140,15 +140,6 @@
             color: var(--accent);
         }
 
-        .legacy-dashboard-frame {
-            display: block;
-            width: 100%;
-            min-height: 75vh;
-            border: 1px solid var(--border);
-            border-radius: 0.75rem;
-            background: var(--card);
-        }
-
         .sidebar.desktop-visible {
             display: flex;
         }
@@ -384,7 +375,7 @@
                 </a>
                 <a href="#buyer-intent" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                    Buyer Intent (X)
+                    Intenções de compra
                 </a>
                 <a href="#product-match" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
@@ -402,17 +393,9 @@
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
                     Logs & Debug
                 </a>
-                <a href="#configuration" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    Configuração do sistema
-                </a>
                 <a href="#settings" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     Configurações
-                </a>
-                <a href="#legacy-dashboard" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium transition-colors">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h18v18H3zM3 9h18M9 21V9"/></svg>
-                    Dashboard operacional
                 </a>
             </nav>
 
@@ -457,9 +440,9 @@
                         <button id="btn-refresh" class="btn-secondary p-2 rounded-lg" aria-label="Atualizar dados">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                         </button>
-                        <button id="btn-run-scan" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium" aria-label="Executar varredura manual">
+                        <button id="btn-run-scan" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium" aria-label="Buscar novas intenções nas redes sociais">
                             <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            Varredura Agora
+                            Buscar Intenções
                         </button>
                     </div>
                 </div>
@@ -469,14 +452,12 @@
             <div class="flex-1 overflow-y-auto">
                 <nav class="mobile-nav" aria-label="Navegação principal">
                     <a href="#overview" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Visão Geral</a>
-                    <a href="#buyer-intent" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Buyer Intent (X)</a>
+                    <a href="#buyer-intent" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Intenções de compra</a>
                     <a href="#product-match" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Product Matching (ML)</a>
                     <a href="#pipeline" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Pipeline</a>
                     <a href="#recommendation-history" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Histórico</a>
                     <a href="#logs" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Logs</a>
-                    <a href="#configuration" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Configuração</a>
                     <a href="#settings" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Configurações</a>
-                    <a href="#legacy-dashboard" class="nav-link px-3 py-2 rounded-lg text-sm font-medium">Dashboard operacional</a>
                 </nav>
                 <div class="p-6" style="padding-bottom: calc(2rem + env(safe-area-inset-bottom, 0px));">
                 <!-- Overview Section -->
@@ -521,12 +502,7 @@
                                 <div id="social-channels-grid" class="flex flex-wrap gap-2 text-xs">Carregando redes...</div>
                             </div>
                             <div class="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-border">
-                                <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Agendamento Automático</p>
-                                <div class="flex items-center gap-2">
-                                    <input id="quick-interval" type="number" min="5" max="1440" value="15" class="w-20 px-2 py-1 text-xs rounded border border-border bg-white dark:bg-slate-900">
-                                    <span class="text-xs text-slate-500">min</span>
-                                    <button onclick="saveQuickSchedule()" class="btn-secondary px-2.5 py-1 rounded text-xs">Salvar</button>
-                                </div>
+                                <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">Status do Agendamento</p>
                                 <p id="quick-next-run" class="text-[11px] text-slate-500 mt-1.5">Próxima execução: --</p>
                             </div>
                         </div>
@@ -563,24 +539,24 @@
                         <article class="stat-card rounded-xl p-5">
                             <div class="flex items-start justify-between">
                                 <div>
-                                    <p class="text-sm text-slate-500">Tweets Escaneados</p>
-                                    <p id="stat-tweets-scanned" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
+                                    <p class="text-sm text-slate-500">Intenções verificadas (últimos 7 dias)</p>
+                                    <p id="stat-purchase-intents" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
                                 </div>
                                 <div class="w-12 h-12 rounded-xl bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
                                     <svg class="w-6 h-6 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
                                 </div>
                             </div>
                             <div class="mt-4 flex items-center gap-2 text-xs">
-                                <span class="badge badge-catalog">Tempo real</span>
-                                <span class="text-slate-500">atualizado há <span id="stat-tweets-time">--</span></span>
+                                <span class="badge badge-catalog">Redes com busca habilitada</span>
+                                <span class="text-slate-500">Total histórico: <span id="stat-intents-time">--</span></span>
                             </div>
                         </article>
 
                         <article class="stat-card rounded-xl p-5">
                             <div class="flex items-start justify-between">
                                 <div>
-                                    <p class="text-sm text-slate-500">Intenções Detectadas</p>
-                                    <p id="stat-intents-found" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
+                                    <p class="text-sm text-slate-500">Oportunidades pendentes</p>
+                                    <p id="stat-intents-pending" class="font-display text-3xl font-bold text-slate-900 dark:text-slate-100 mt-1">--</p>
                                 </div>
                                 <div class="w-12 h-12 rounded-xl bg-success-100 dark:bg-success-900/30 flex items-center justify-center">
                                     <svg class="w-6 h-6 text-success-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -588,7 +564,7 @@
                             </div>
                             <div class="mt-4 flex items-center gap-2 text-xs">
                                 <span class="badge badge-responded">Com match</span>
-                                <span id="stat-intents-matched" class="text-slate-500">-- match catálogo</span>
+                                <span id="stat-intents-matched" class="text-slate-500">-- com produto associado</span>
                             </div>
                         </article>
 
@@ -671,8 +647,8 @@
                                         <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                                     </div>
                                     <div>
-                                        <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100">Agente Buyer Intent (X)</h4>
-                                        <p class="text-sm text-slate-500">Busca tweets com intenção de compra</p>
+                                        <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100">Agente de Intenção de Compra</h4>
+                                        <p class="text-sm text-slate-500">Consolida oportunidades registradas pelas redes sociais</p>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -683,15 +659,15 @@
 
                             <div class="grid grid-cols-2 gap-4 mb-4">
                                 <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
-                                    <p class="text-xs text-slate-500 mb-1">Última varredura</p>
+                                    <p class="text-xs text-slate-500 mb-1">Última busca de intenções</p>
                                     <p id="buyer-last-scan" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--:--</p>
                                 </div>
                                 <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
-                                    <p class="text-xs text-slate-500 mb-1">Tweets processados</p>
+                                    <p class="text-xs text-slate-500 mb-1">Intenções registradas</p>
                                     <p id="buyer-processed" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--</p>
                                 </div>
                                 <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
-                                    <p class="text-xs text-slate-500 mb-1">Intenções válidas</p>
+                                    <p class="text-xs text-slate-500 mb-1">Oportunidades com produto</p>
                                     <p id="buyer-valid-intents" class="font-mono text-sm font-medium text-slate-900 dark:text-slate-100">--</p>
                                 </div>
                                 <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
@@ -708,7 +684,7 @@
                                 <div class="progress-bar">
                                     <div id="buyer-query-progress" class="progress-fill bg-blue-500" style="width: 0%"></div>
                                 </div>
-                                <p class="text-xs text-slate-500 mt-2">Combina intenção de compra + palavras-chave do catálogo</p>
+                                <p class="text-xs text-slate-500 mt-2">Verifica intenção e compatibilidade com o catálogo separadamente</p>
                             </div>
                         </article>
 
@@ -767,32 +743,33 @@
                 <section id="buyer-intent" class="page-section hidden">
                     <div class="mb-6 flex items-center justify-between">
                         <div>
-                            <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Tweets com Intenção de Compra</h3>
-                            <p class="text-sm text-slate-500 mt-1">Tweets detectados pelo agente via API X (Recent Search) + padrões de intenção</p>
+                            <h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Intenções de compra das redes sociais</h3>
+                            <p class="text-sm text-slate-500 mt-1">Oportunidades detectadas nas redes conectadas, identificadas por canal</p>
                         </div>
                         <div class="flex items-center gap-2">
                             <select id="buyer-filter" class="btn-secondary px-3 py-2 rounded-lg text-sm">
                                 <option value="all">Pendentes de aprovação</option>
+                                <option value="detected">Detectadas sem produto</option>
                                 <option value="published">Já recomendados (bloqueados)</option>
                                 <option value="archived">Arquivados</option>
                             </select>
-                            <button id="buyer-refresh" class="btn-secondary p-2 rounded-lg" aria-label="Atualizar">
+                            <button id="buyer-refresh" class="btn-secondary p-2 rounded-lg" aria-label="Buscar novas intenções nas redes sociais">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                             </button>
                         </div>
                     </div>
 
-                    <div id="recommendation-notice" class="stat-card rounded-xl p-4 mb-4 text-sm text-slate-600 dark:text-slate-300">O comandante só pode aprovar produtos ainda não recomendados. O histórico também inclui itens arquivados.</div>
+                    <div id="recommendation-notice" class="stat-card rounded-xl p-4 mb-4 text-sm text-slate-600 dark:text-slate-300">Intenções confirmadas aparecem mesmo sem produto compatível; somente oportunidades com produto podem ser aprovadas.</div>
                     <div class="table-container">
                         <table id="buyer-table">
                             <thead>
                                 <tr>
                                     <th class="w-10">#</th>
+                                    <th>Rede</th>
                                     <th>Autor</th>
-                                    <th>Tweet (Trecho)</th>
-                                    <th>Produto Detectado</th>
-                                    <th>Intenção</th>
-                                    <th class="w-32">Match</th>
+                                    <th>Publicação / mensagem</th>
+                                    <th>Produto detectado</th>
+                                    <th>Link afiliado</th>
                                     <th class="w-24">Status</th>
                                     <th class="w-28">Ações</th>
                                 </tr>
@@ -805,8 +782,8 @@
 
                     <div id="buyer-empty" class="empty-state hidden">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                        <p>Nenhum tweet com intenção de compra encontrado</p>
-                        <p class="text-sm mt-1">Execute uma varredura ou aguarde o cron (a cada 15 min)</p>
+                        <p>Nenhuma intenção de compra registrada</p>
+                        <p class="text-sm mt-1">A busca pública consulta X, Bluesky e Threads quando conectados e autorizados. Os demais canais não estão habilitados para busca pública neste sistema.</p>
                     </div>
                 </section>
 
@@ -893,15 +870,15 @@
                         <!-- Stage 1: Scan X -->
                         <article class="stat-card rounded-xl p-5 relative">
                             <div class="absolute -top-3 left-4 w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold">1</div>
-                            <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100 mb-3 pt-2">Varredura no X (Twitter)</h4>
+                            <h4 class="font-display font-semibold text-slate-900 dark:text-slate-100 mb-3 pt-2">Descoberta de intenções nas redes</h4>
                             <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-400">
                                 <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Cron a cada 15 min + Webhook ingest</li>
                                 <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>25 queries otimizadas (intenção + catálogo)</li>
                                 <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>API X Recent Search (Bearer Token)</li>
-                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Filtro: lang:pt -is:retweet -is:reply</li>
+                                <li class="flex items-center gap-2"><svg class="w-4 h-4 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Busca nas redes com API de descoberta habilitada</li>
                             </ul>
                             <div class="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                                <div class="text-xs text-blue-700 dark:text-blue-300">Output: Lista de tweets com intenção detectada</div>
+                                <div class="text-xs text-blue-700 dark:text-blue-300">Saída: intenções detectadas, associadas à rede de origem</div>
                             </div>
                         </article>
 
@@ -962,7 +939,7 @@
                                 <li class="flex items-center gap-2"><svg class="w-4 h-4 text-pink-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>Marca responded=true + responded_at + x_post_mode</li>
                             </ul>
                             <div class="mt-4 p-3 bg-pink-50 dark:bg-pink-900/20 rounded-lg">
-                                <div class="text-xs text-pink-700 dark:text-pink-300">Verifica tweet_id + author antes de responder (idempotência)</div>
+                                <div class="text-xs text-pink-700 dark:text-pink-300">Verifica o identificador da publicação e o autor antes de responder</div>
                             </div>
                         </article>
                     </div>
@@ -1075,32 +1052,28 @@
                         <div><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Histórico de recomendações</h3><p class="text-sm text-slate-500 mt-1">Arquivo permanente de publicações e oportunidades dispensadas. Produtos publicados não voltam à fila de oferta.</p></div>
                         <select id="history-status" class="btn-secondary px-3 py-2 rounded-lg text-sm"><option value="all">Tudo</option><option value="published">Publicadas</option><option value="archived">Arquivadas</option></select>
                     </div>
-                    <div class="table-container"><table><thead><tr><th>Status</th><th>Produto</th><th>Pessoa</th><th>Tweet original</th><th>Link afiliado</th><th>Data</th></tr></thead><tbody id="history-tbody"></tbody></table></div>
+                    <div class="table-container"><table><thead><tr><th>Status</th><th>Rede</th><th>Produto</th><th>Pessoa</th><th>Publicação original</th><th>Link afiliado</th><th>Data</th></tr></thead><tbody id="history-tbody"></tbody></table></div>
                     <div id="history-empty" class="empty-state hidden"><p>Nenhum item arquivado ou publicado neste filtro.</p></div>
-                </section>
-
-                <section id="legacy-dashboard" class="page-section hidden">
-                    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-                        <div><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Dashboard operacional</h3><p class="text-sm text-slate-500 mt-1">Painel anterior incorporado ao dashboard de agentes.</p></div>
-                        <a href="/dashboard" target="_blank" rel="noopener noreferrer" class="btn-secondary px-3 py-2 rounded-lg text-sm">Abrir em nova aba</a>
-                    </div>
-                    <iframe class="legacy-dashboard-frame" src="/dashboard" title="Dashboard operacional" loading="lazy"></iframe>
-                </section>
-
-                <section id="configuration" class="page-section hidden">
-                    <div class="mb-6"><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Configuração do sistema</h3><p class="text-sm text-slate-500 mt-1">Agenda, descoberta e gestão da cadeia de comando. O painel operacional antigo fica acessível daqui.</p></div>
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <article class="stat-card rounded-xl p-5"><h4 class="font-display font-semibold mb-3">Agendamento</h4><p class="text-sm text-slate-500 mb-4">O sargento de catálogo revisa ofertas ativas periodicamente. A busca de intenções só executa quando o token do X está configurado. Nenhum agente publica respostas.</p><label for="scan-interval" class="text-sm font-medium">Intervalo de revisão (minutos)</label><input id="scan-interval" type="number" min="5" max="1440" value="15" class="btn-secondary block w-full mt-2 px-3 py-2 rounded-lg"><button id="save-scan-interval" class="btn-primary mt-3 px-4 py-2 rounded-lg text-sm">Salvar agenda</button><p id="interval-saved" class="text-xs text-slate-500 mt-2"></p></article>
-                        <article class="stat-card rounded-xl p-5"><h4 class="font-display font-semibold mb-3">Dashboard operacional anterior</h4><p class="text-sm text-slate-500 mb-4">A tela operacional também está disponível como item no menu lateral deste painel.</p><button type="button" class="btn-primary px-4 py-2 rounded-lg text-sm" onclick="switchSection('legacy-dashboard')">Abrir nesta tela</button></article>
-                    </div>
-                    <article class="stat-card rounded-xl p-5 mt-6"><h4 class="font-display font-semibold mb-2">Acessos do sistema</h4><p class="text-sm text-slate-500 mb-4">Atalhos para ferramentas locais. A disponibilidade depende dos respectivos serviços estarem ativos.</p><div class="flex flex-wrap gap-3 text-sm"><a href="http://localhost:3000" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Grafana</a><a href="http://localhost:5678" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">n8n</a><a href="http://localhost:9090" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Prometheus</a><a href="/docs" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Documentação da API</a><button type="button" class="btn-secondary rounded-lg px-3 py-2" onclick="switchSection('logs')">Logs do dashboard</button><a href="http://localhost:8000/metrics" target="_blank" rel="noopener noreferrer" class="btn-secondary rounded-lg px-3 py-2">Métricas da API</a></div></article>
-                    <article class="stat-card rounded-xl p-5 mt-6"><h4 class="font-display font-semibold mb-2">Reinicialização completa</h4><p class="text-sm text-slate-500 mb-3">Não há um indicador confiável que determine quando o sistema precisa ser reiniciado. Para reiniciar manualmente, execute <code class="rounded bg-slate-100 dark:bg-slate-800 px-1">./start_system.sh restart</code> no host. Esta página não reinicia containers.</p><p class="text-xs text-slate-500">A API não possui permissão para controlar o Docker do host.</p></article>
-                    <div class="stat-card rounded-xl p-5 mt-6"><div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h4 class="font-display font-semibold">Comandante e sargentos</h4><p class="text-xs text-slate-500 mt-1">Crie soldados sob um sargento para representar as funções delegadas. A descoberta e o matching reais são conduzidos pelos serviços configurados.</p></div></div><div id="agent-management-list" class="space-y-3"></div></div>
                 </section>
 
                 <!-- Settings Section -->
                 <section id="settings" class="page-section hidden">
-                    <div class="mb-6"><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Configurações e Integrações</h3><p class="text-sm text-slate-500 mt-1">Links para criação de contas nas plataformas que permitem interoperabilidade com o sistema.</p></div>
+                    <div class="mb-6"><h3 class="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">Configurações e Integrações</h3><p class="text-sm text-slate-500 mt-1">Agendamento, gestão dos agentes, integrações e manutenção do sistema.</p></div>
+
+                    <article class="stat-card rounded-xl p-5 mb-6">
+                        <h4 class="font-display font-semibold mb-3">Agendamento</h4>
+                        <p class="text-sm text-slate-500 mb-4">O sargento de catálogo revisa ofertas ativas periodicamente. A busca de intenções depende das credenciais e dos recursos de descoberta disponíveis em cada rede.</p>
+                        <label for="scan-interval" class="text-sm font-medium">Intervalo de revisão (minutos)</label>
+                        <input id="scan-interval" type="number" min="5" max="1440" value="15" class="btn-secondary block w-full mt-2 px-3 py-2 rounded-lg">
+                        <button id="save-scan-interval" class="btn-primary mt-3 px-4 py-2 rounded-lg text-sm">Salvar agenda</button>
+                        <p id="interval-saved" class="text-xs text-slate-500 mt-2" role="status" aria-live="polite"></p>
+                    </article>
+
+                    <article class="stat-card rounded-xl p-5 mb-6">
+                        <h4 class="font-display font-semibold mb-2">Comandante e sargentos</h4>
+                        <p class="text-sm text-slate-500 mb-4">Crie soldados sob um sargento para representar funções delegadas. A descoberta e o matching reais são conduzidos pelos serviços configurados.</p>
+                        <div id="agent-management-list" class="space-y-3"></div>
+                    </article>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
                         <!-- Social Media Account Creation Links -->
@@ -1229,25 +1202,18 @@
                     <article class="stat-card rounded-xl p-5 mb-6" id="restart-section">
                         <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
                             <div>
-                                <h4 class="font-display font-semibold">Reinicialização Completa do Sistema</h4>
-                                <p class="text-sm text-slate-500 mt-1">Reinicia todos os containers Docker (FastAPI, n8n, ML Fetcher, Organic Worker, Postgres, Redis, Prometheus, Grafana, Loki, Promtail).</p>
+                                <h4 class="font-display font-semibold">Reiniciar o sistema</h4>
+                                <p class="text-sm text-slate-500 mt-1">Por segurança, o dashboard não controla o Docker do host. Copie o comando e execute-o no terminal do projeto.</p>
                             </div>
                             <div class="flex items-center gap-2">
-                                <span id="restart-status" class="badge badge-pending text-sm px-3 py-1">Sistema Operacional</span>
-                                <button id="btn-system-restart" class="btn-danger px-4 py-2 rounded-lg text-sm font-medium" onclick="requestSystemRestart()">
+                                <button id="copy-restart-command" class="btn-secondary px-4 py-2 rounded-lg text-sm font-medium" onclick="copyRestartCommand()">
                                     <svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                                    Reiniciar Tudo
+                                    Copiar comando
                                 </button>
                             </div>
                         </div>
-                        <div id="restart-progress" class="hidden">
-                            <div class="progress-bar mb-2">
-                                <div id="restart-progress-fill" class="progress-fill bg-warning-500" style="width: 0%"></div>
-                            </div>
-                            <p id="restart-message" class="text-sm text-slate-600 dark:text-slate-400">Iniciando reinicialização...</p>
-                            <div id="restart-logs" class="mt-2 p-3 bg-slate-100 dark:bg-slate-800 rounded-lg font-mono text-xs max-h-40 overflow-y-auto"></div>
-                        </div>
-                        <p class="text-xs text-slate-500 mt-3">A API solicita o restart via n8n workflow. O dashboard-agents deve ser reiniciado manualmente após o sistema subir (recarregue a página).</p>
+                        <p id="restart-command-status" class="text-xs text-slate-500 mt-3" role="status" aria-live="polite">./scripts/start_system.sh restart</p>
+                        <p class="text-xs text-slate-500 mt-2">O comando recria os serviços sem apagar volumes ou dados persistidos.</p>
                     </article>
 
                     <!-- Documentation Links -->
@@ -1300,7 +1266,8 @@
             nextScanTime: null,
             data: {
                 stats: {},
-                buyerTweets: [],
+                socialSummary: null,
+                purchaseIntents: [],
                 catalogProducts: [],
                 dynamicMatches: [],
                 logs: []
@@ -1401,14 +1368,12 @@
             // Update page title
             const titles = {
                 'overview': 'Visão Geral',
-                'buyer-intent': 'Buyer Intent (X)',
+                'buyer-intent': 'Intenções de compra',
                 'product-match': 'Product Matching (ML)',
                 'pipeline': 'Pipeline Completo',
                 'logs': 'Logs & Debug',
-                'configuration': 'Configuração do Sistema',
                 'settings': 'Configurações e Integrações',
-                'recommendation-history': 'Histórico de Recomendações',
-                'legacy-dashboard': 'Dashboard Operacional'
+                'recommendation-history': 'Histórico de Recomendações'
             };
             document.getElementById('page-title').textContent = titles[sectionId] || 'Dashboard';
 
@@ -1464,8 +1429,7 @@
             });
 
             document.getElementById('buyer-refresh').addEventListener('click', async () => {
-                await loadBuyerData(true);
-                renderSection('buyer-intent');
+                await runManualScan();
             });
 
             document.getElementById('catalog-refresh').addEventListener('click', async () => {
@@ -1542,6 +1506,7 @@
         async function loadSocialSummary() {
             try {
                 const s = await apiRequest('/v1/social/dashboard-summary');
+                state.data.socialSummary = s;
                 setText('today-intents', s.today?.intents ?? 0);
                 setText('today-replies', s.today?.replies ?? 0);
                 setText('expected-revenue', `R$ ${(s.profitability?.expected_revenue ?? 0).toFixed(2)}`);
@@ -1555,8 +1520,6 @@
                         : 'IA Local: offline';
                 }
 
-                const intervalInput = document.getElementById('quick-interval');
-                if (intervalInput && s.schedule?.interval_minutes) intervalInput.value = s.schedule.interval_minutes;
                 const nextRunEl = document.getElementById('quick-next-run');
                 if (nextRunEl) {
                     nextRunEl.textContent = s.schedule?.next_run_iso
@@ -1577,13 +1540,22 @@
                         x_twitter: 'X (Twitter)',
                     };
                     grid.innerHTML = Object.entries(s.channels).map(([k, v]) => {
-                        const ok = v.ready && k !== 'x_twitter';
+                        const ok = Boolean(v.ready);
                         const cls = ok
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-300'
                             : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-300';
                         const label = labels[k] || k;
-                        const statusTxt = ok ? 'Ativa' : (k === 'x_twitter' ? 'Sem créditos' : 'Falta auth');
-                        return `<span class="px-2.5 py-1 rounded-full border ${cls} font-medium">${label}: ${statusTxt}</span>`;
+                        const statusTxt = k === 'x_twitter' && ok
+                            ? 'Credencial configurada'
+                            : ok ? 'Conectada' : v.configured ? 'Falha ao validar' : 'Falta auth';
+                        const title = v.validation_error
+                            ? `Falha ao validar: ${v.validation_error}`
+                            : k === 'x_twitter'
+                                ? 'Credencial configurada; a cota da API é verificada durante a busca.'
+                                : k === 'threads'
+                                    ? 'Busca pública requer threads_basic e threads_keyword_search aprovadas.'
+                                : '';
+                        return `<span title="${title}" class="px-2.5 py-1 rounded-full border ${cls} font-medium">${label}: ${statusTxt}</span>`;
                     }).join('');
                 }
 
@@ -1602,6 +1574,7 @@
                             </tr>`).join('')
                         : '<tr><td colspan="6" class="text-center text-xs text-slate-500 py-3">Nenhuma publicação registrada ainda.</td></tr>';
                 }
+                renderOverview();
             } catch (e) {
                 console.warn('loadSocialSummary error:', e);
             }
@@ -1635,24 +1608,28 @@
             }
         }
 
-        async function saveQuickSchedule() {
-            const minutes = Number(document.getElementById('quick-interval')?.value || 15);
-            try {
-                await apiRequest('/v1/agents/settings', { method: 'PUT', body: JSON.stringify({ scan_interval_minutes: minutes }) });
-                await loadSocialSummary();
-                showToast(`Agendamento salvo: a cada ${minutes} min`);
-            } catch (e) {
-                showToast(`Erro ao salvar agenda: ${e.message}`, 'error');
-            }
-        }
-
         async function syncGithubPagesNow() {
             const btn = document.getElementById('btn-sync-gh');
+            const publicTab = window.open('about:blank', '_blank');
+            if (publicTab) publicTab.opener = null;
             if (btn) { btn.disabled = true; btn.textContent = 'Publicando site...'; }
             try {
                 const res = await apiRequest('/v1/social/github-pages/sync', { method: 'POST' });
-                showToast(`Site atualizado com ${res.products_published} produtos!`);
+                const publicUrl = new URL(
+                    res.url || 'https://asizaguirre.github.io/achoulevou-legal/'
+                );
+                if (publicUrl.origin !== 'https://asizaguirre.github.io'
+                    || publicUrl.pathname !== '/achoulevou-legal/') {
+                    throw new Error('URL do site público inválida');
+                }
+                if (publicTab) {
+                    publicTab.location.replace(publicUrl.toString());
+                    showToast(`Site atualizado com ${res.products_published} produtos. Abrindo em nova aba.`);
+                } else {
+                    showToast('Site atualizado, mas o navegador bloqueou a nova aba. Permita pop-ups e tente novamente.', 'error');
+                }
             } catch (e) {
+                if (publicTab && !publicTab.closed) publicTab.close();
                 showToast(`Erro ao atualizar site: ${e.message}`, 'error');
             } finally {
                 if (btn) { btn.disabled = false; btn.textContent = 'Atualizar Site Público'; }
@@ -1664,13 +1641,13 @@
         }
 
         async function loadBuyerData(scan = false) {
+            let scanResult = null;
             if (scan) {
-                await apiRequest('/v1/social/x/scan-real', {
-                    method: 'POST', body: JSON.stringify({ max_tweets: 20, auto_reply: false }),
-                });
+                scanResult = await apiRequest('/v1/social/intents/scan', { method: 'POST' });
                 lastScanAt = new Date();
             }
             await loadHistory('pending');
+            return scanResult;
         }
 
         async function loadMatcherData() {
@@ -1684,12 +1661,16 @@
                 const loaded = data.recommendations || [];
                 if (status === 'pending') {
                     state.data.recommendations = loaded;
-                    state.data.buyerTweets = loaded;
+                    const detectedData = await apiRequest('/v1/agents/recommendations?status=detected');
+                    state.data.purchaseIntents = [...loaded, ...(detectedData.recommendations || [])];
                 } else {
                     const pending = (state.data.recommendations || []).filter(item => item.status === 'pending');
                     state.data.recommendations = status === 'all'
                         ? [...pending, ...loaded]
                         : [...pending, ...loaded.filter(item => item.status !== 'pending')];
+                    if (status === 'detected') {
+                        state.data.purchaseIntents = [...pending, ...loaded];
+                    }
                 }
                 renderRecommendationHistory();
                 renderBuyerTable();
@@ -1736,95 +1717,14 @@
             }
         }
 
-        async function requestSystemRestart() {
-            const btn = document.getElementById('btn-system-restart');
-            const progress = document.getElementById('restart-progress');
-            const progressFill = document.getElementById('restart-progress-fill');
-            const message = document.getElementById('restart-message');
-            const logs = document.getElementById('restart-logs');
-            const status = document.getElementById('restart-status');
-
-            if (btn.dataset.confirming === 'true') {
-                // Second click - execute restart
-                btn.dataset.confirming = 'false';
-                btn.textContent = ' Reiniciar Tudo';
-                btn.classList.remove('bg-danger-600', 'hover:bg-danger-700');
-                btn.classList.add('btn-danger');
-                await executeSystemRestart();
-                return;
-            }
-
-            // First click - show confirmation
-            btn.dataset.confirming = 'true';
-            btn.textContent = ' Confirmar Reinicialização';
-            btn.classList.add('bg-danger-600', 'hover:bg-danger-700');
-            btn.classList.remove('btn-danger');
-            setTimeout(() => {
-                if (btn.dataset.confirming === 'true') {
-                    btn.dataset.confirming = 'false';
-                    btn.textContent = ' Reiniciar Tudo';
-                    btn.classList.remove('bg-danger-600', 'hover:bg-danger-700');
-                    btn.classList.add('btn-danger');
-                }
-            }, 5000);
-            return;
-        }
-
-        async function executeSystemRestart() {
-            const btn = document.getElementById('btn-system-restart');
-            const progress = document.getElementById('restart-progress');
-            const progressFill = document.getElementById('restart-progress-fill');
-            const message = document.getElementById('restart-message');
-            const logs = document.getElementById('restart-logs');
-            const status = document.getElementById('restart-status');
-
-            btn.disabled = true;
-            btn.textContent = ' Reiniciando...';
-            progress.classList.remove('hidden');
-            status.textContent = 'Reiniciando...';
-            status.className = 'badge badge-warning text-sm px-3 py-1';
-            logs.innerHTML = '';
-            message.textContent = 'Enviando comando de reinicialização...';
-
-            const steps = [
-                { label: 'Enviando restart para n8n...', progress: 10 },
-                { label: 'n8n executando docker-compose restart...', progress: 30 },
-                { label: 'Containers parando...', progress: 50 },
-                { label: 'Containers subindo...', progress: 70 },
-                { label: 'Serviços verificando saúde...', progress: 90 },
-                { label: 'Reinicialização concluída!', progress: 100 }
-            ];
-
-            for (const step of steps) {
-                message.textContent = step.label;
-                progressFill.style.width = step.progress + '%';
-                const logEntry = document.createElement('div');
-                logEntry.className = 'text-green-500';
-                logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${step.label}`;
-                logs.appendChild(logEntry);
-                logs.scrollTop = logs.scrollHeight;
-                await new Promise(r => setTimeout(r, step.progress < 50 ? 1500 : 3000));
-            }
-
-            message.textContent = 'Sistema reiniciado. Recarregue esta página em alguns instantes.';
-            status.textContent = 'Reiniciado - Recarregue a Página';
-            status.className = 'badge badge-success text-sm px-3 py-1';
-            btn.textContent = ' Sistema Reiniciado';
-            btn.classList.remove('btn-danger');
-            btn.classList.add('btn-success');
-
-            // Try to notify via n8n webhook if available
+        async function copyRestartCommand() {
+            const command = './scripts/start_system.sh restart';
+            const status = document.getElementById('restart-command-status');
             try {
-                await apiRequest('/v1/system/restart', { method: 'POST' });
-                const logEntry = document.createElement('div');
-                logEntry.className = 'text-blue-500';
-                logEntry.textContent = `[${new Date().toLocaleTimeString()}] Notificação de restart enviada para n8n`;
-                logs.appendChild(logEntry);
-            } catch (e) {
-                const logEntry = document.createElement('div');
-                logEntry.className = 'text-yellow-500';
-                logEntry.textContent = `[${new Date().toLocaleTimeString()}] API não disponível para notificar n8n (execute ./start_system.sh restart no host)`;
-                logs.appendChild(logEntry);
+                await navigator.clipboard.writeText(command);
+                status.textContent = 'Comando copiado. Execute-o no terminal do host.';
+            } catch (error) {
+                status.textContent = `Copie e execute no terminal do host: ${command}`;
             }
         }
 
@@ -1886,9 +1786,11 @@
             if (!tbody || !empty) return;
             const selectedStatus = document.getElementById('history-status')?.value || 'all';
             const records = (state.data.recommendations || []).filter(item => item.status !== 'pending'
+                && item.status !== 'detected'
                 && (selectedStatus === 'all' || item.status === selectedStatus));
             empty.classList.toggle('hidden', records.length > 0);
-            tbody.innerHTML = records.map(item => `<tr><td><span class="badge ${item.status === 'published' ? 'badge-responded' : 'badge-pending'}">${item.status === 'published' ? 'Publicada' : 'Arquivada'}</span></td><td>${escapeHtml(item.product || '')}</td><td>@${escapeHtml(item.author || '')}</td><td>${escapeHtml(item.inbound || '')}</td><td><a href="${escapeHtml(item.affiliate_link || '#')}" target="_blank" rel="noopener noreferrer">Abrir produto</a></td><td>${formatRelativeTime(item.created_at)}</td></tr>`).join('');
+            const channelLabels = { twitter: 'X', bluesky: 'Bluesky', telegram: 'Telegram', facebook: 'Facebook', facebook_page: 'Facebook', instagram: 'Instagram', instagram_business: 'Instagram', threads: 'Threads', tiktok: 'TikTok', whatsapp: 'WhatsApp', whatsapp_messaging: 'WhatsApp' };
+            tbody.innerHTML = records.map(item => `<tr><td><span class="badge ${item.status === 'published' ? 'badge-responded' : 'badge-pending'}">${item.status === 'published' ? 'Publicada' : 'Arquivada'}</span></td><td>${escapeHtml(channelLabels[item.channel] || item.channel || 'Rede social')}</td><td>${escapeHtml(item.product || '')}</td><td>@${escapeHtml(item.author || '')}</td><td>${escapeHtml(item.inbound || '')}</td><td><a href="${escapeHtml(item.affiliate_link || '#')}" target="_blank" rel="noopener noreferrer">Abrir produto</a></td><td>${formatRelativeTime(item.created_at)}</td></tr>`).join('');
         }
 
         async function archiveRecommendation(id) {
@@ -1898,7 +1800,7 @@
 
         async function publishRecommendation(id) {
             const card = (state.data.recommendations || []).find(item => String(item.id) === String(id));
-            if (!card || card.is_mock) { showToast('Somente oportunidades reais podem ser publicadas.'); return; }
+            if (!card || card.is_mock || !card.can_publish) { showToast('A publicação manual não está disponível para esta oportunidade.'); return; }
             if (!confirm(`Publicar esta resposta no X?\n\nProduto: ${card.product}\n\nConfirme que este produto ainda não foi recomendado.`)) return;
             try {
                 const result = await apiRequest(`/v1/agents/recommendations/${id}/publish`, {
@@ -1922,7 +1824,7 @@
             };
 
             // Buyer tweets mock
-            state.data.buyerTweets = [
+            state.data.purchaseIntents = [
                 {
                     tweet_id: '1857293847562938475',
                     author: 'camila_tech',
@@ -2058,28 +1960,28 @@
                 case 'pipeline': break; // Static
                 case 'logs': renderLogs(); break;
                 case 'recommendation-history': loadHistory(document.getElementById('history-status').value); break;
-                case 'configuration': loadAgents(); loadAgentSettings(); break;
-                case 'settings': break; // Static content
-                case 'legacy-dashboard': break;
+                case 'settings': loadAgents(); loadAgentSettings(); break;
             }
         }
 
         function renderOverview() {
             const s = state.data.stats;
-            const tweets = state.data.buyerTweets;
-            const catalogMatches = 0;
-            const dynamicMatches = 0;
-            const totalMatches = tweets.length;
+            const intents = state.data.purchaseIntents;
+            const totalIntents = Number(state.data.socialSummary?.totals?.intents ?? intents.length);
+            const intentsLastSevenDays = Number(
+                state.data.socialSummary?.totals?.intents_last_7_days ?? totalIntents
+            );
+            const matchedIntents = intents.filter(item => item.product).length;
             const pending = (state.data.recommendations || []).filter(item => item.status === 'pending');
             const published = Number(s.recommendations_published || 0);
             const averageCommission = state.data.catalogProducts.length
                 ? state.data.catalogProducts.reduce((sum, p) => sum + Number(p.commission || 0), 0) / state.data.catalogProducts.length
                 : 0;
 
-            setText('stat-tweets-scanned', Number(s.total_scanned || 0));
-            setText('stat-tweets-time', lastScanAt ? formatRelativeTime(lastScanAt.toISOString()) : 'aguardando busca');
-            setText('stat-intents-found', tweets.length);
-            setText('stat-intents-matched', `${totalMatches} oportunidades`);
+            setText('stat-purchase-intents', intentsLastSevenDays);
+            setText('stat-intents-time', totalIntents);
+            setText('stat-intents-pending', pending.length);
+            setText('stat-intents-matched', `${matchedIntents} com produto associado`);
             setText('stat-products-found', state.data.catalogProducts.length);
             setText('badge-catalog-count', `${state.data.catalogProducts.length} ofertas ativas`);
             setText('badge-dynamic-count', 'revisão no ML agendada');
@@ -2090,18 +1992,18 @@
             setText('stat-commission', `R$ ${averageCommission.toFixed(2)}`);
 
             // Agent status cards
-            const buyerMatchRate = tweets.length > 0 ? Math.round((totalMatches / tweets.length) * 100) : 0;
+            const buyerMatchRate = intents.length > 0 ? Math.round((matchedIntents / intents.length) * 100) : 0;
             setText('buyer-last-scan', lastScanAt ? formatTime(lastScanAt) : '—');
-            setText('buyer-processed', Number(s.total_scanned || 0));
-            setText('buyer-valid-intents', tweets.length);
+            setText('buyer-processed', totalIntents);
+            setText('buyer-valid-intents', matchedIntents);
             setText('buyer-match-rate', `${buyerMatchRate}%`);
-            setText('buyer-query-count', `${tweets.length} oportunidades`);
-            setPercent('buyer-query-progress', tweets.length ? 100 : 0);
+            setText('buyer-query-count', `${pending.length} oportunidades`);
+            setPercent('buyer-query-progress', pending.length ? 100 : 0);
 
             setText('matcher-catalog-count', `${state.data.catalogProducts.length} produtos`);
             setText('matcher-dynamic-searches', state.data.dynamicMatches.length);
-            setText('matcher-catalog-matches', catalogMatches);
-            setText('matcher-dynamic-matches', dynamicMatches);
+            setText('matcher-catalog-matches', matchedIntents);
+            setText('matcher-dynamic-matches', 0);
             setText('matcher-avg-commission', `R$ ${averageCommission.toFixed(2)}`);
             setPercent('matcher-commission-progress', Math.min(100, (averageCommission / 100) * 100));
         }
@@ -2111,33 +2013,38 @@
             const empty = document.getElementById('buyer-empty');
             const filter = document.getElementById('buyer-filter').value;
 
-            let tweets = state.data.buyerTweets;
-            if (filter === 'published' || filter === 'archived') {
-                tweets = (state.data.recommendations || []).filter(item => item.status === filter);
+            let intents = state.data.purchaseIntents;
+            if (filter === 'detected') {
+                intents = state.data.purchaseIntents.filter(item => item.status === 'detected');
+            } else if (filter === 'published' || filter === 'archived') {
+                intents = (state.data.recommendations || []).filter(item => item.status === filter);
             } else {
-                tweets = tweets.filter(item => item.status === 'pending');
+                intents = intents.filter(item => item.status === 'pending');
             }
 
-            if (tweets.length === 0) {
+            if (intents.length === 0) {
                 tbody.innerHTML = '';
                 empty.classList.remove('hidden');
                 return;
             }
 
             empty.classList.add('hidden');
-            const statusLabels = { pending: 'Pendente · comandante', published: 'Já recomendado', archived: 'Arquivado' };
-            tbody.innerHTML = tweets.map((tweet, i) => `
+            const statusLabels = { detected: 'Intenção detectada', pending: 'Pendente · comandante', published: 'Já recomendado', archived: 'Arquivado' };
+            const channelLabels = { twitter: 'X', bluesky: 'Bluesky', telegram: 'Telegram', facebook: 'Facebook', facebook_page: 'Facebook', instagram: 'Instagram', instagram_business: 'Instagram', threads: 'Threads', tiktok: 'TikTok', whatsapp: 'WhatsApp', whatsapp_messaging: 'WhatsApp' };
+            tbody.innerHTML = intents.map((intent, i) => `
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800">
                     <td class="font-mono text-slate-500">${i + 1}</td>
-                    <td><div class="font-medium text-slate-900 dark:text-slate-100">@${escapeHtml(tweet.author || 'usuário')}</div></td>
-                    <td class="max-w-md"><div class="text-sm text-slate-700 dark:text-slate-300">${escapeHtml(tweet.inbound || '')}</div><div class="text-xs text-slate-400 mt-1">${formatRelativeTime(tweet.created_at)}</div></td>
-                    <td><span class="font-medium text-slate-900 dark:text-slate-100">${escapeHtml(tweet.product || 'Produto')}</span></td>
-                    <td><a href="${escapeHtml(tweet.affiliate_link || '#')}" target="_blank" rel="noopener noreferrer" class="text-primary-600 underline">${escapeHtml(tweet.tracking_code || 'Link afiliado')}</a></td>
-                    <td><span class="badge ${tweet.status === 'pending' ? 'badge-dynamic' : tweet.status === 'published' ? 'badge-responded' : 'badge-pending'}">${statusLabels[tweet.status] || 'Pendente'}</span></td>
+                    <td><span class="badge badge-catalog">${escapeHtml(channelLabels[intent.channel] || intent.channel || 'Rede social')}</span></td>
+                    <td><div class="font-medium text-slate-900 dark:text-slate-100">@${escapeHtml(intent.author || 'usuário')}</div></td>
+                    <td class="max-w-md"><div class="text-sm text-slate-700 dark:text-slate-300">${escapeHtml(intent.inbound || '')}</div><div class="text-xs text-slate-400 mt-1">${formatRelativeTime(intent.created_at)}</div></td>
+                    <td><span class="font-medium text-slate-900 dark:text-slate-100">${escapeHtml(intent.product || (intent.status === 'detected' ? 'Sem produto compatível' : 'Produto'))}</span></td>
+                    <td>${intent.affiliate_link ? `<a href="${escapeHtml(intent.affiliate_link)}" target="_blank" rel="noopener noreferrer" class="text-primary-600 underline">${escapeHtml(intent.tracking_code || 'Link afiliado')}</a>` : '<span class="text-slate-400">Sem link</span>'}</td>
+                    <td><span class="badge ${intent.status === 'pending' ? 'badge-dynamic' : intent.status === 'published' ? 'badge-responded' : 'badge-pending'}">${statusLabels[intent.status] || 'Pendente'}</span></td>
                     <td><div class="flex flex-wrap items-center gap-1">
-                        ${tweet.status === 'pending' && !tweet.is_mock ? `<button data-recommendation-action="publish" data-id="${tweet.id}" class="btn-primary px-2 py-1 rounded text-xs">Publicar</button>` : ''}
-                        ${tweet.status === 'pending' ? `<button data-recommendation-action="archive" data-id="${tweet.id}" class="btn-secondary px-2 py-1 rounded text-xs">Arquivar</button>` : ''}
-                        ${tweet.is_mock ? '<span class="badge badge-pending">Demonstração · não publicável</span>' : ''}
+                        ${intent.status === 'pending' && intent.can_publish && !intent.is_mock ? `<button data-recommendation-action="publish" data-id="${intent.id}" class="btn-primary px-2 py-1 rounded text-xs">Publicar</button>` : ''}
+                        ${intent.status === 'pending' ? `<button data-recommendation-action="archive" data-id="${intent.id}" class="btn-secondary px-2 py-1 rounded text-xs">Arquivar</button>` : ''}
+                        ${intent.status === 'pending' && !intent.can_publish ? '<span class="text-xs text-slate-500">Publicação pelo canal indisponível</span>' : ''}
+                        ${intent.is_mock ? '<span class="badge badge-pending">Demonstração · não publicável</span>' : ''}
                     </div></td>
                 </tr>
             `).join('');
@@ -2273,7 +2180,7 @@
         function startAutoRefresh() {
             refreshTimer = setInterval(() => {
                 if (document.visibilityState === 'visible') {
-                    Promise.all([loadStats(), loadBuyerData(false), loadMatcherData()])
+                    Promise.all([loadStats(), loadBuyerData(false), loadMatcherData(), loadSocialSummary()])
                         .then(() => { renderAll(); loadAgents(); })
                         .catch(error => {
                             state.apiAvailable = false;
@@ -2287,7 +2194,7 @@
         function addMockLog() {
             const sources = ['buyer', 'matcher', 'api', 'n8n'];
             const messages = {
-                buyer: ['Nova varredura iniciada', 'Query "onde comprar tenis" retornou 3 tweets', 'Intenção detectada: "cadeira gamer" (95%)', 'Match catálogo: Tênis Fila (score: 42)'],
+                buyer: ['Nova busca de intenções iniciada', 'Busca "onde comprar tênis" encontrou oportunidades', 'Intenção detectada: "cadeira gamer" (95%)', 'Match catálogo: Tênis Fila (score: 42)'],
                 matcher: ['Busca dinâmica para "creatina 300g"', 'Produto encontrado: Dark Lab 300g (R$ 89,90)', 'Comissão estimada: R$ 10,79', 'Link afiliado gerado com matt_tool'],
                 api: ['POST /v1/social/x/scan-real - 200 OK', 'GET /v1/offers/active - 12 ofertas', 'POST /v1/content/queue/add - 5 itens', 'Webhook PIX recebido - R$ 299,90'],
                 n8n: ['Workflow X Buyer Intent executado', 'HTTP Request para FastAPI - sucesso', 'Telegram notificação enviada', 'Próxima execução em 15 min']
@@ -2323,21 +2230,37 @@
             btn.disabled = true;
             btn.innerHTML = '<svg class="w-4 h-4 inline mr-2 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>Varredura...';
 
-            addLog('buyer', 'Varredura manual iniciada pelo dashboard', 'info');
+            addLog('buyer', 'Busca manual de intenções iniciada pelo dashboard', 'info');
 
             try {
-                await loadBuyerData(true);
-                await loadMatcherData();
-                await loadStats();
+                const result = await loadBuyerData(true);
+                await Promise.all([loadMatcherData(), loadStats(), loadSocialSummary()]);
                 renderAll();
-                addLog('buyer', 'Novas oportunidades reais carregadas; publicação requer aprovação do comandante.', 'success');
-                showToast('Varredura concluída');
+                const channelNames = { x_twitter: 'X', bluesky: 'Bluesky', threads: 'Threads' };
+                const sources = (result.scanned_channels || [])
+                    .map(item => channelNames[item.channel] || item.channel)
+                    .join(', ');
+                const newIntents = Number(result.new_intents || 0);
+                const unsupported = (result.unsupported_channels || []).length;
+                const failed = result.failed_channels || [];
+                const summary = `Busca concluída: ${newIntents} novas intenções${sources ? ` em ${sources}` : ''}.`;
+                const notices = [];
+                if (unsupported) notices.push('Alguns canais não estão habilitados para busca pública neste sistema.');
+                if (failed.length) {
+                    notices.push(`Falha em: ${failed.map(item => `${channelNames[item.channel] || item.channel} (${item.error})`).join(', ')}.`);
+                }
+                addLog(
+                    'buyer',
+                    `${summary} Nenhuma resposta foi publicada. ${notices.join(' ')}`.trim(),
+                    failed.length ? 'error' : 'success',
+                );
+                showToast(`${summary} ${notices.join(' ')}`.trim(), failed.length ? 'error' : 'success');
             } catch (e) {
-                addLog('buyer', `Erro na varredura: ${e.message}`, 'error');
-                showToast('Erro na varredura', 'error');
+                addLog('buyer', `Erro na busca de intenções: ${e.message}`, 'error');
+                showToast('Erro na busca de intenções', 'error');
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>Varredura Agora';
+                btn.innerHTML = '<svg class="w-4 h-4 inline mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>Buscar Intenções';
             }
         }
 
@@ -2383,11 +2306,11 @@
         }
 
         // ==================== GLOBAL FUNCTIONS ====================
-        window.viewTweetDetails = function(tweetId) {
-            const tweet = state.data.buyerTweets.find(t => t.tweet_id === tweetId);
-            if (!tweet) return;
+        window.viewIntentDetails = function(sourceId) {
+            const intent = state.data.purchaseIntents.find(item => item.source_id === sourceId || item.tweet_id === sourceId);
+            if (!intent) return;
 
-            alert(`Tweet Details:\n\nID: ${tweet.tweet_id}\nAutor: @${tweet.author} (${tweet.author_name})\nTexto: ${tweet.text}\nProduto: ${tweet.intent?.product_name}\nConfiança: ${Math.round((tweet.intent?.intent_confidence || 0) * 100)}%\nMatch: ${tweet.match?.title || 'Nenhum'}\nResposta: ${tweet.reply_text}\nStatus X: ${tweet.x_result?.status}`);
+            alert(`Detalhes da intenção:\n\nRede: ${intent.channel}\nID: ${intent.source_id || intent.tweet_id}\nAutor: @${intent.author}\nConteúdo: ${intent.inbound}\nProduto: ${intent.product || 'Não identificado'}\nResposta: ${intent.reply_text || 'Não registrada'}`);
         };
     </script>
 </body>

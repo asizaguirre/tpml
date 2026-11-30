@@ -1,12 +1,16 @@
+import asyncio
 import sys
 from datetime import datetime
 from types import ModuleType, SimpleNamespace
+
+import pytest
 
 from apps.api.public_catalog import (
     _load_public_products,
     _price_value,
     _resolve_public_product_url,
     render_catalog_html,
+    sync_public_catalog,
 )
 
 
@@ -145,3 +149,12 @@ def test_public_catalog_includes_new_database_offers_and_removes_inactive_ones(m
     products = _load_public_products()
 
     assert [product["id"] for product in products] == ["existing", "new"]
+
+
+def test_sync_preserves_published_catalog_when_local_source_is_empty(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setattr("apps.api.public_catalog._load_public_products", lambda: [])
+    monkeypatch.setitem(sys.modules, "httpx", ModuleType("httpx"))
+
+    with pytest.raises(RuntimeError, match="Catálogo local vazio"):
+        asyncio.run(sync_public_catalog())

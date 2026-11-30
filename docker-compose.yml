@@ -62,7 +62,7 @@ services:
     volumes:
       - nats_data:/data
     healthcheck:
-      test: ["CMD", "nats", "server", "check", "jetstream"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8222/healthz"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -107,9 +107,9 @@ services:
       - keycloak_data:/opt/keycloak/data
       - ./infra/docker/keycloak-realm.json:/opt/keycloak/data/import/realm.json:ro
     ports:
-      - "8080:8080"
+      - "8081:8080"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health/ready"]
+      test: ["CMD-SHELL", "timeout 5 bash -c '</dev/tcp/localhost/8080'"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -127,7 +127,7 @@ services:
       target: development
     container_name: trafego-api
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
       REDIS_URL: redis://redis:6379/0
       NATS_URL: nats://nats:4222
       CLICKHOUSE_URL: http://clickhouse:8123
@@ -135,6 +135,8 @@ services:
       KEYCLOAK_REALM: trafego-pago
       KEYCLOAK_CLIENT_ID: api
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      FASTAPI_API_KEY: ${FASTAPI_API_KEY:?Set FASTAPI_API_KEY in .env}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
@@ -143,6 +145,15 @@ services:
       KOMMO_SUBDOMAIN: ${KOMMO_SUBDOMAIN}
       KOMMO_ACCESS_TOKEN: ${KOMMO_ACCESS_TOKEN}
       HUBSPOT_ACCESS_TOKEN: ${HUBSPOT_ACCESS_TOKEN}
+      X_BEARER_TOKEN: ${X_BEARER_TOKEN}
+      X_OAUTH2_USER_TOKEN: ${X_OAUTH2_USER_TOKEN}
+      BSKY_HANDLE: ${BSKY_HANDLE}
+      BSKY_APP_PASSWORD: ${BSKY_APP_PASSWORD}
+      THREADS_USER_ID: ${THREADS_USER_ID:-}
+      THREADS_ACCESS_TOKEN: ${THREADS_ACCESS_TOKEN:-}
+      TIKTOK_APP_ID: ${TIKTOK_APP_ID}
+      TIKTOK_APP_SECRET: ${TIKTOK_APP_SECRET}
+      TIKTOK_ACCESS_TOKEN: ${TIKTOK_ACCESS_TOKEN}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL}
@@ -154,6 +165,7 @@ services:
       TZ: America/Sao_Paulo
     volumes:
       - ./apps/api:/app
+      - ./data/mercadolivre:/app/data/mercadolivre
       - ./apps/api/src:/app/src
     ports:
       - "8000:8000"
@@ -177,7 +189,7 @@ services:
       retries: 5
 
   n8n:
-    image: n8nio/n8n:1.45
+    image: n8nio/n8n:1.123.102
     container_name: trafego-n8n
     environment:
       DB_TYPE: postgresdb
@@ -233,7 +245,7 @@ services:
       dockerfile: Dockerfile.worker
     container_name: trafego-worker-daily
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
       REDIS_URL: redis://redis:6379/0
       NATS_URL: nats://nats:4222
       CLICKHOUSE_URL: http://clickhouse:8123
@@ -286,7 +298,7 @@ services:
       dockerfile: Dockerfile.worker
     container_name: trafego-worker-organic
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
       REDIS_URL: redis://redis:6379/0
       NATS_URL: nats://nats:4222
       FASTAPI_BASE_URL: http://api:8000
@@ -314,7 +326,7 @@ services:
       dockerfile: Dockerfile.worker
     container_name: trafego-worker-engagement
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
       REDIS_URL: redis://redis:6379/0
       NATS_URL: nats://nats:4222
       FASTAPI_BASE_URL: http://api:8000
@@ -345,7 +357,7 @@ services:
       dockerfile: Dockerfile.worker
     container_name: trafego-worker-revenue
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/growth_ops
       REDIS_URL: redis://redis:6379/0
       NATS_URL: nats://nats:4222
       FASTAPI_BASE_URL: http://api:8000
@@ -386,7 +398,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9187/metrics"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9187/metrics"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -408,7 +420,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9121/metrics"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9121/metrics"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -432,7 +444,7 @@ services:
       - "9100:9100"
     pid: host
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9100/metrics"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9100/metrics"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -457,7 +469,7 @@ services:
     ports:
       - "8080:8080"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/metrics"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/metrics"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -475,7 +487,7 @@ services:
     ports:
       - "9115:9115"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9115/metrics"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9115/metrics"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -495,12 +507,14 @@ services:
       - '--web.enable-lifecycle'
     volumes:
       - prometheus_data:/prometheus
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
     ports:
       - "9090:9090"
+    dns:
+      - 127.0.0.11
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9090/-/healthy"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -538,7 +552,7 @@ services:
     ports:
       - "3100:3100"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3100/ready"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3100/ready"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -567,7 +581,7 @@ services:
       - "4317:4317"  # OTLP gRPC
       - "4318:4318"  # OTLP HTTP
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3200/ready"]
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3200/ready"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -595,7 +609,7 @@ services:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
-      target: development
+      target: base
     container_name: trafego-web
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
@@ -606,7 +620,7 @@ services:
       - ./apps/web:/app
       - ./apps/web/src:/app/src
     ports:
-      - "3001:3000"
+      - "3002:3000"
     depends_on:
       - api
     command: npm run dev

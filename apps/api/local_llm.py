@@ -134,6 +134,40 @@ async def evaluate_intent_and_match(
     }
 
 
+async def evaluate_buyer_intent(post_text: str) -> Dict[str, Any]:
+    """Verify buying intent independently of whether the catalog has a match."""
+    prompt = (
+        "Analise o post em português abaixo e responda APENAS em JSON válido com "
+        '{"real_intent": true/false, "reason": "curta"}.\n'
+        "Marque real_intent como true somente se a pessoa busca comprar, preço ou indicação "
+        "de um produto. Desconsidere piadas, notícias, metáforas e compras cotidianas.\n"
+        f'Post: "{post_text[:350]}"\n'
+    )
+    raw = await ollama_chat(prompt, model=DEFAULT_INTENT_MODEL, timeout=20.0)
+    if raw:
+        try:
+            start = raw.find("{")
+            end = raw.rfind("}")
+            if start != -1 and end != -1:
+                parsed = json.loads(raw[start : end + 1])
+                if isinstance(parsed.get("real_intent"), bool):
+                    return {
+                        "real_intent": parsed["real_intent"],
+                        "reason": str(parsed.get("reason", ""))[:120],
+                        "ai_model": DEFAULT_INTENT_MODEL,
+                    }
+        except (json.JSONDecodeError, AttributeError, TypeError):
+            pass
+
+    from x_buyer_agent import extract_buyer_intent
+
+    return {
+        "real_intent": extract_buyer_intent(post_text) is not None,
+        "reason": "heuristic_fallback",
+        "ai_model": "heuristic",
+    }
+
+
 async def generate_natural_reply(
     author: str,
     post_text: str,

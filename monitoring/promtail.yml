@@ -9,61 +9,10 @@ clients:
   - url: http://loki:3100/loki/api/v1/push
 
 scrape_configs:
-  - job_name: api-logs
+  - job_name: trafego-logs
     static_configs:
       - targets:
           - localhost
         labels:
-          job: trafego-api
-          service: api
-          __path__: /app/logs/*.log
-      - targets:
-          - localhost
-        labels:
-          job: trafego-api
-          service: api
+          job: trafego-sistema
           __path__: /var/log/trafego/*.log
-
-  - job_name: n8n-logs
-    static_configs:
-      - targets:
-          - localhost
-        labels:
-          job: trafego-n8n
-          service: n8n
-          __path__: /home/node/.n8n/logs/*.log
-
-  - job_name: worker-logs
-    static_configs:
-      - targets:
-          - localhost
-        labels:
-          job: trafego-workers
-          service: workers
-          __path__: /app/logs/*.log
-
-  - job_name: system-logs
-    static_configs:
-      - targets:
-          - localhost
-        labels:
-          job: trafego-system
-          service: system
-          __path__: /var/log/*.log
-
-  - job_name: docker-logs
-    static_configs:
-      - targets:
-          - localhost
-        labels:
-          job: docker
-          __path__: /var/lib/docker/containers/*/*-json.log
-    pipeline_stages:
-      - docker: {}
-      - labels:
-          container_name:
-      - match:
-          selector: '{container_name=~"trafego-.*"}'
-          stages:
-            - labels:
-                container:

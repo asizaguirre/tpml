@@ -250,6 +250,11 @@ async def sync_public_catalog() -> dict[str, Any]:
         raise RuntimeError("GITHUB_TOKEN não configurado; catálogo público não sincronizado")
 
     products = _load_public_products()
+    if not products:
+        raise RuntimeError(
+            "Catálogo local vazio; catálogo público preservado sem sincronização"
+        )
+
     api_url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/contents/index.html"
     headers = {
         "Authorization": f"Bearer {token}",

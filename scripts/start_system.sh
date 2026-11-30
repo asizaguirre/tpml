@@ -23,11 +23,17 @@ else
     PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 fi
 ROOT_DIR="$PROJECT_ROOT"
+# Use the primary stack rather than the legacy full stack that can conflict on port 8000.
+COMPOSE_FILE="$PROJECT_ROOT/docker-compose.yml"
 N8N_WORKFLOWS_DIR="$PROJECT_ROOT/n8n-workflows"
 LOGS_DIR="$PROJECT_ROOT/logs"
 DATA_DIR="$PROJECT_ROOT/data"
 ML_DIR="$DATA_DIR/mercadolivre"
 ML_AFFILIATE_DIR="$DATA_DIR/mercadolivre"
+
+compose() {
+    docker compose --project-directory "$PROJECT_ROOT" -f "$COMPOSE_FILE" "$@"
+}
 
 # Criar diretórios necessários
 mkdir -p "$LOGS_DIR" "$DATA_DIR" "$ML_AFFILIATE_DIR"/{products,offers,tracking,reports}
@@ -74,8 +80,6 @@ check_prerequisites() {
         missing+=("docker-compose-v2")
     fi
     check_command curl || missing+=("curl")
-    check_command jq || missing+=("jq")
-    check_command python3 || missing+=("python3")
 
     if [ ${#missing[@]} -gt 0 ]; then
         error "Dependências faltando: ${missing[*]}"
@@ -2274,26 +2278,36 @@ EOF
 # MAIN START FUNCTION
 # =============================================================================
 
-open_agents_dashboard() {
-    local dashboard_url="http://localhost:8000/dashboard-agents"
-    local max_wait=60
+wait_for_api() {
+    local timeout="${1:-120}"
     local waited=0
 
-    if ! curl -sf http://localhost:8000/health >/dev/null 2>&1; then
-        check_command docker || return 1
-        docker compose -f "$PROJECT_ROOT/docker-compose.full.yml" up -d fastapi || return 1
+    while [ "$waited" -lt "$timeout" ]; do
+        if curl -fsS http://localhost:8000/health >/dev/null 2>&1; then
+            success "FastAPI respondendo em http://localhost:8000"
+            return 0
+        fi
+        sleep 3
+        waited=$((waited + 3))
+    done
 
-        while [ "$waited" -lt "$max_wait" ]; do
-            if curl -sf "$dashboard_url" >/dev/null 2>&1; then
-                break
-            fi
-            sleep 3
-            waited=$((waited + 3))
-        done
+    error "FastAPI não ficou saudável em ${timeout}s. Últimos logs:"
+    compose logs --tail 80 api || true
+    return 1
+}
+
+open_agents_dashboard() {
+    local dashboard_url="http://localhost:8000/dashboard-agents"
+
+    check_prerequisites || return 1
+    compose config --quiet || return 1
+    if ! curl -fsS http://localhost:8000/health >/dev/null 2>&1; then
+        compose up -d api || return 1
+        wait_for_api 60 || return 1
     fi
 
-    if ! curl -sf "$dashboard_url" >/dev/null 2>&1; then
-        error "Dashboard de agentes indisponível. Verifique: docker compose -f $PROJECT_ROOT/docker-compose.full.yml logs fastapi"
+    if ! curl -fsS "$dashboard_url" >/dev/null 2>&1; then
+        error "Dashboard de agentes indisponível. Verifique: docker compose -f $COMPOSE_FILE logs api"
         return 1
     fi
 
@@ -2306,106 +2320,35 @@ open_agents_dashboard() {
 }
 
 start_system() {
-    local ML_DIR="$DATA_DIR/mercadolivre"
-    header "🚀 INICIANDO SISTEMA COMPLETO"
-
+    header "INICIANDO SISTEMA"
     check_prerequisites || return 1
+    compose config --quiet || return 1
 
-    # Carregar .env se existir
-    if [ -f "$PROJECT_ROOT/.env" ]; then
-        set -a
-        source "$PROJECT_ROOT/.env"
-        set +a
-        info "Variáveis de ambiente carregadas do .env"
-    else
-        warn "Arquivo .env não encontrado. Copie .env.example para .env e configure."
+    subheader "SUBINDO SERVIÇOS"
+    compose up -d || return 1
+    wait_for_api 120 || return 1
+
+    header "SISTEMA INICIADO"
+    echo -e "Dashboard de agentes: ${CYAN}http://localhost:8000/dashboard-agents${NC}"
+    echo -e "Documentação da API: ${CYAN}http://localhost:8000/docs${NC}"
+    echo -e "n8n: ${CYAN}http://localhost:5678${NC}"
+    echo -e "Grafana: ${CYAN}http://localhost:3000${NC}"
+}
+
+restart_system() {
+    header "REINICIANDO SISTEMA"
+    check_prerequisites || return 1
+    compose config --quiet || return 1
+
+    if [ -z "$(compose ps -q)" ]; then
+        warn "Nenhum serviço está em execução; iniciando a stack."
+        start_system
+        return $?
     fi
 
-    # Criar estrutura
-    setup_mercadolivre_affiliate
-    create_docker_compose
-    create_dockerfiles
-    create_monitoring_config
-    create_daemon_scripts
-    create_fastapi_app
-    create_sql_init
-    create_env_example
-    create_monitor_script
-
-    # Subir stack
-    subheader "SUBINDO CONTAINERS"
-    cd "$PROJECT_ROOT"
-
-    docker compose -f docker-compose.full.yml up -d --build
-
-    # Aguardar serviços
-    subheader "AGUARDANDO SERVIÇOS FICAREM PRONTOS"
-    local max_wait=120
-    local waited=0
-
-    while [ $waited -lt $max_wait ]; do
-        if curl -sf http://localhost:8000/health >/dev/null 2>&1; then
-            success "FastAPI respondendo!"
-            break
-        fi
-        sleep 5
-        waited=$((waited + 5))
-        echo -n "."
-    done
-    echo ""
-
-    if [ $waited -ge $max_wait ]; then
-        warn "Timeout aguardando FastAPI. Verifique logs: docker logs trafego-fastapi"
-    fi
-
-    # Importar workflows no N8N
-    subheader "IMPORTANDO E ATIVANDO WORKFLOWS N8N"
-    if [ -d "$PROJECT_ROOT/n8n-workflows" ]; then
-        docker cp "$PROJECT_ROOT/n8n-workflows" trafego-n8n:/tmp/workflows >/dev/null 2>&1 || true
-        docker exec trafego-n8n n8n import:workflow --separate --input=/tmp/workflows >/dev/null 2>&1 || true
-    fi
-    docker exec trafego-postgres psql -U trafego -d trafego_pago -c "
-        UPDATE workflow_entity SET active = true, \"activeVersionId\" = \"versionId\";
-        INSERT INTO workflow_published_version (\"workflowId\", \"publishedVersionId\", \"createdAt\", \"updatedAt\")
-        SELECT id, \"versionId\", NOW(), NOW() FROM workflow_entity
-        ON CONFLICT (\"workflowId\") DO UPDATE SET \"publishedVersionId\" = EXCLUDED.\"publishedVersionId\", \"updatedAt\" = NOW();
-        INSERT INTO webhook_entity (\"workflowId\", \"webhookPath\", \"node\", \"method\")
-        SELECT id, 'pix-payment-confirm', 'Webhook: PIX Payment Confirm', 'POST'
-        FROM workflow_entity WHERE name ILIKE '%pix%'
-        ON CONFLICT DO NOTHING;
-        INSERT INTO webhook_entity (\"workflowId\", \"webhookPath\", \"node\", \"method\")
-        SELECT id, 'x-buyer-intent', 'Webhook: X Buyer Intent Ingest', 'POST'
-        FROM workflow_entity WHERE name ILIKE '%X (Twitter)%'
-        ON CONFLICT DO NOTHING;
-    " >/dev/null 2>&1 || true
-    docker restart trafego-n8n >/dev/null 2>&1 || true
-    success "Todos os 9 workflows do N8N importados, ativados e publicados!"
-
-    # Buscar produtos ML iniciais
-    subheader "BUSCA INICIAL DE PRODUTOS MERCADO LIVRE"
-    docker exec trafego-ml-fetcher python /app/fetch_ml_products.py || true
-
-    # Resumo final
-    header "✅ SISTEMA INICIADO COM SUCESSO"
-    echo -e "${GREEN}Acessos Principais:${NC}"
-    echo -e "  🚀 DASHBOARD DE AGENTES: ${CYAN}http://localhost:8000/dashboard-agents${NC}"
-    echo -e "  🚀 PAINEL OPERACIONAL: ${CYAN}http://localhost:8000/dashboard${NC} (Respostas no X, Catálogo ML, Notificações)"
-    echo -e "  🌐 N8N Editor:         ${CYAN}http://localhost:5678${NC} (admin / admin123)"
-    echo -e "  🔧 FastAPI Docs:       ${CYAN}http://localhost:8000/docs${NC}"
-    echo -e "  📊 Grafana:            ${CYAN}http://localhost:3000${NC} (admin / admin123)"
-    echo -e "  📈 Prometheus:         ${CYAN}http://localhost:9090${NC}"
-    echo -e "  📝 Logs:            ${CYAN}$LOGS_DIR${NC}"
-    echo ""
-    echo -e "${GREEN}Monitoramento:${NC}"
-    echo -e "  ${CYAN}./scripts/monitor.sh${NC}     - Menu interativo"
-    echo -e "  ${CYAN}./scripts/monitor.sh dashboard${NC} - Dashboard rápido"
-    echo -e "  ${CYAN}./scripts/monitor.sh logs n8n${NC}    - Logs do N8N"
-    echo ""
-    echo -e "${GREEN}Próximos passos:${NC}"
-    echo -e "  1. Configure credenciais ML em ${CYAN}$ML_DIR/affiliate_config.json${NC}"
-    echo -e "  2. Rode ${CYAN}./scripts/monitor.sh fetch-ml${NC} para buscar produtos"
-    echo -e "  3. Ative os workflows no N8N Editor"
-    echo -e "  4. Configure apenas webhooks documentados e disponíveis para sua conta"
+    compose up -d --force-recreate || return 1
+    wait_for_api 120 || return 1
+    success "Serviços recriados. Volumes e dados persistidos foram preservados."
 }
 
 # =============================================================================
@@ -2422,13 +2365,11 @@ case "${1:-start}" in
         ;;
     stop)
         header "PARANDO SISTEMA"
-        docker compose -f "$PROJECT_ROOT/docker-compose.full.yml" down
+        compose down
         success "Sistema parado"
         ;;
     restart)
-        $0 stop
-        sleep 3
-        $0 start
+        restart_system
         ;;
     fetch-ml)
         setup_mercadolivre_affiliate
@@ -2440,19 +2381,21 @@ case "${1:-start}" in
         ;;
     logs)
         shift
-        docker logs -f "trafego-${1:-n8n}" --tail 100
+        service="${1:-n8n}"
+        [[ "$service" == "fastapi" ]] && service="api"
+        compose logs -f --tail 100 "$service"
         ;;
     status)
-        docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" --filter "name=trafego-"
+        compose ps
         ;;
     *)
         echo "Uso: $0 {start|dashboard|stop|restart|fetch-ml|monitor|logs|status}"
         echo ""
         echo "Comandos:"
-        echo "  start      - Inicia todo o sistema (docker + workflows + ML fetch)"
+        echo "  start      - Inicia os serviços sem reimportar workflows ou buscar produtos"
         echo "  dashboard  - Garante FastAPI ativo e abre o dashboard de agentes"
         echo "  stop       - Para todos os containers"
-        echo "  restart    - Reinicia tudo"
+        echo "  restart    - Recria os serviços sem apagar volumes ou dados"
         echo "  fetch-ml   - Busca produtos do Mercado Livre Affiliate agora"
         echo "  monitor    - Abre menu de monitoramento interativo"
         echo "  logs       - Ver logs de um serviço (n8n, fastapi, ml-fetcher, organic, postgres, redis)"

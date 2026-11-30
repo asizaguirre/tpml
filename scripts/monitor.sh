@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 # Monitor interativo do sistema de tráfego
 
-source "$(dirname "$0")/start_system.sh" 2>/dev/null || true
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/start_system.sh"
 
-PROJECT_ROOT="/home/alam/workspace_trafego_pago"
-[ -f "$PROJECT_ROOT/.env" ] && set -a && source "$PROJECT_ROOT/.env" && set +a
-API_KEY="${FASTAPI_API_KEY:-dev-key-change-me}"
-LOGS_DIR="$PROJECT_ROOT/logs"
-DATA_DIR="$PROJECT_ROOT/data"
-ML_DIR="$DATA_DIR/mercadolivre"
+api_request() {
+    local endpoint="$1"
+    local api_key="${FASTAPI_API_KEY:-}"
+
+    if [ -z "$api_key" ]; then
+        api_key="$(compose config --format json | jq -r '.services.api.environment.FASTAPI_API_KEY // empty')"
+    fi
+    if [ -z "$api_key" ]; then
+        error "FASTAPI_API_KEY não está configurada no ambiente ou no .env."
+        return 1
+    fi
+
+    curl -sf -H "Authorization: Bearer $api_key" "http://localhost:8000$endpoint"
+}
 
 show_dashboard() {
     clear 2>/dev/null || true
@@ -16,7 +25,7 @@ show_dashboard() {
 
     # Status dos containers
     subheader "🐳 CONTAINERS"
-    docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" --filter "name=trafego-" 2>/dev/null || echo "Docker não rodando"
+    compose ps
 
     # Ofertas ML ativas
     subheader "🛍️ OFERTAS MERCADO LIVRE ATIVAS"
@@ -30,11 +39,11 @@ show_dashboard() {
 
     # Últimos logs
     subheader "📝 ÚLTIMOS LOGS (FastAPI)"
-    [ -f "$LOGS_DIR/fastapi.log" ] && tail -10 "$LOGS_DIR/fastapi.log" || echo "Sem logs"
+    compose logs --tail 10 api
 
     # Métricas rápidas via API
     subheader "📈 MÉTRICAS RÁPIDAS"
-    if curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/metrics/summary 2>/dev/null | jq . 2>/dev/null; then
+    if api_request /v1/metrics/summary | jq .; then
         :
     else
         echo "API não respondendo ou sem métricas"
@@ -44,18 +53,16 @@ show_dashboard() {
 show_logs() {
     local service="${1:-all}"
     case $service in
-        n8n) docker logs -f trafego-n8n --tail 100 ;;
-        fastapi) docker logs -f trafego-fastapi --tail 100 ;;
-        ml-fetcher) docker logs -f trafego-ml-fetcher --tail 100 ;;
-        organic) docker logs -f trafego-organic-worker --tail 100 ;;
-        postgres) docker logs -f trafego-postgres --tail 50 ;;
-        redis) docker logs -f trafego-redis --tail 50 ;;
+        n8n) compose logs -f --tail 100 n8n ;;
+        fastapi|api) compose logs -f --tail 100 api ;;
+        ml-fetcher) compose logs -f --tail 100 worker-daily-cycle ;;
+        organic) compose logs -f --tail 100 worker-organic-distributor ;;
+        postgres) compose logs -f --tail 50 postgres ;;
+        redis) compose logs -f --tail 50 redis ;;
         all)
-            echo "=== N8N ===" && docker logs trafego-n8n --tail 30
-            echo -e "\n=== FASTAPI ===" && docker logs trafego-fastapi --tail 30
-            echo -e "\n=== ML-FETCHER ===" && docker logs trafego-ml-fetcher --tail 30
-            echo -e "\n=== ORGANIC ===" && docker logs trafego-organic-worker --tail 30
+            compose logs --tail 30 api n8n worker-daily-cycle worker-organic-distributor
             ;;
+        *) error "Serviço desconhecido: $service"; return 1 ;;
     esac
 }
 
@@ -69,7 +76,6 @@ show_n8n_workflows() {
 
 fetch_ml_now() {
     subheader "🔍 BUSCANDO PRODUTOS MERCADO LIVRE AGORA..."
-    docker exec trafego-ml-fetcher python /app/fetch_ml_products.py 2>/dev/null || \
     python3 "$ML_DIR/fetch_ml_products.py"
 }
 
@@ -98,10 +104,10 @@ view_reports() {
     read -p "Escolha [1-4]: " opt
 
     case $opt in
-        1) curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/reports/daily | jq . ;;
-        2) curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/reports/revenue-check | jq . ;;
-        3) curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/reports/anomalies | jq . ;;
-        4) curl -sf -H "Authorization: Bearer $API_KEY" http://localhost:8000/v1/reports/conversations | jq . ;;
+        1) api_request /v1/reports/daily | jq . ;;
+        2) api_request /v1/reports/revenue-check | jq . ;;
+        3) api_request /v1/reports/anomalies | jq . ;;
+        4) api_request /v1/reports/conversations | jq . ;;
     esac
 }
 
@@ -125,7 +131,7 @@ interactive_menu() {
         case $choice in
             1) show_dashboard ;;
             2)
-                echo "Serviços: n8n, fastapi, ml-fetcher, organic, postgres, redis, all"
+                echo "Serviços: n8n, api/fastapi, ml-fetcher, organic, postgres, redis, all"
                 read -p "Serviço: " svc
                 show_logs "$svc"
                 ;;
@@ -135,11 +141,16 @@ interactive_menu() {
             6) view_reports ;;
             7)
                 read -p "Serviço para reiniciar: " svc
-                docker restart "trafego-$svc" && echo "✅ Reiniciado" || echo "❌ Falha"
+                case "$svc" in
+                    fastapi) svc=api ;;
+                    ml-fetcher) svc=worker-daily-cycle ;;
+                    organic) svc=worker-organic-distributor ;;
+                esac
+                compose restart "$svc" && echo "✅ Reiniciado" || echo "❌ Falha ao reiniciar $svc"
                 ;;
             8)
                 read -p "Confirmar parada de TUDO? (s/N): " conf
-                [[ "$conf" =~ ^[sS]$ ]] && docker compose -f "$PROJECT_ROOT/docker-compose.full.yml" down
+                [[ "$conf" =~ ^[sS]$ ]] && compose down
                 ;;
             9) exit 0 ;;
         esac

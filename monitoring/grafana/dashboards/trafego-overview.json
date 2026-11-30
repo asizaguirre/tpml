@@ -1,397 +1,56 @@
 {
   "dashboard": {
     "title": "Tráfego Pago + Orgânico - Overview",
-    "tags": ["trafego", "affiliate", "ml", "monitoring"],
+    "tags": ["trafego", "affiliate", "ml"],
     "timezone": "America/Sao_Paulo",
-    "refresh": "30s",
-    "time": {
-      "from": "now-1h",
-      "to": "now"
-    },
     "panels": [
       {
         "title": "Receita Total (7d)",
         "type": "stat",
         "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
-        "targets": [{"expr": "sum(increase(trafego_revenue_total[7d]))", "legendFormat": "R$"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "currencyBRL",
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "green", "value": null}
-              ]
-            }
-          }
-        }
+        "targets": [{"expr": "sum(increase(trafego_revenue_total[7d]))", "legendFormat": "R$"}]
       },
       {
-        "title": "Comissões ML Affiliate (7d)",
+        "title": "Comissões ML Affiliate",
         "type": "stat",
         "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
-        "targets": [{"expr": "sum(increase(trafego_ml_commissions_total[7d]))", "legendFormat": "R$"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "currencyBRL",
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "green", "value": null}
-              ]
-            }
-          }
-        }
+        "targets": [{"expr": "sum(increase(trafego_ml_commissions[7d]))", "legendFormat": "R$"}]
       },
       {
-        "title": "Pedidos PIX Confirmados (7d)",
+        "title": "Pedidos PIX Confirmados",
         "type": "stat",
         "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
-        "targets": [{"expr": "sum(increase(trafego_pix_confirmed_total[7d]))", "legendFormat": "count"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short",
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "green", "value": null}
-              ]
-            }
-          }
-        }
+        "targets": [{"expr": "sum(increase(trafego_pix_confirmed[7d]))", "legendFormat": "count"}]
       },
       {
         "title": "Leads Orgânicos Ativos",
         "type": "stat",
         "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
-        "targets": [{"expr": "trafego_active_leads", "legendFormat": "count"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short",
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "green", "value": null}
-              ]
-            }
-          }
-        }
-      },
-      {
-        "title": "Ofertas Ativas",
-        "type": "stat",
-        "gridPos": {"x": 0, "y": 4, "w": 6, "h": 4},
-        "targets": [{"expr": "trafego_active_offers", "legendFormat": "count"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short",
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "green", "value": null}
-              ]
-            }
-          }
-        }
-      },
-      {
-        "title": "Intenções de Compra X (7d)",
-        "type": "stat",
-        "gridPos": {"x": 6, "y": 4, "w": 6, "h": 4},
-        "targets": [{"expr": "sum(increase(trafego_x_intents_total[7d]))", "legendFormat": "count"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short",
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "green", "value": null}
-              ]
-            }
-          }
-        }
-      },
-      {
-        "title": "Respostas X Enviadas (7d)",
-        "type": "stat",
-        "gridPos": {"x": 12, "y": 4, "w": 6, "h": 4},
-        "targets": [{"expr": "sum(increase(trafego_x_replies_total[7d]))", "legendFormat": "count"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short",
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "green", "value": null}
-              ]
-            }
-          }
-        }
-      },
-      {
-        "title": "Cliques em Links (7d)",
-        "type": "stat",
-        "gridPos": {"x": 18, "y": 4, "w": 6, "h": 4},
-        "targets": [{"expr": "sum(increase(trafego_link_clicks_total[7d]))", "legendFormat": "count"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short",
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "green", "value": null}
-              ]
-            }
-          }
-        }
+        "targets": [{"expr": "trafego_active_leads", "legendFormat": "count"}]
       },
       {
         "title": "Receita por Canal (7d)",
         "type": "piechart",
-        "gridPos": {"x": 0, "y": 8, "w": 12, "h": 8},
-        "targets": [{"expr": "sum by (channel) (increase(trafego_revenue_total[7d]))"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "currencyBRL"
-          }
-        }
+        "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+        "targets": [{"expr": "sum by (channel) (increase(trafego_revenue_by_channel[7d]))"}]
       },
       {
         "title": "Top Ofertas ML Affiliate",
         "type": "table",
-        "gridPos": {"x": 12, "y": 8, "w": 12, "h": 8},
-        "targets": [{"expr": "topk(10, trafego_ml_commissions_total)"}],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "currencyBRL"
-          }
-        }
+        "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+        "targets": [{"expr": "topk(10, trafego_ml_offer_commissions)"}]
       },
       {
         "title": "Conversão Orgânica por Hook",
         "type": "barchart",
-        "gridPos": {"x": 0, "y": 16, "w": 12, "h": 8},
+        "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
         "targets": [{"expr": "trafego_organic_conversion_by_hook"}]
       },
       {
         "title": "Alertas Ativos",
         "type": "table",
-        "gridPos": {"x": 12, "y": 16, "w": 12, "h": 8},
+        "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
         "targets": [{"expr": "trafego_active_alerts"}]
-      },
-      {
-        "title": "HTTP Requests Rate (req/s)",
-        "type": "graph",
-        "gridPos": {"x": 0, "y": 24, "w": 12, "h": 8},
-        "targets": [
-          {"expr": "rate(http_requests_total[5m])", "legendFormat": "{{method}} {{endpoint}} {{status}}"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "reqps"
-          }
-        }
-      },
-      {
-        "title": "HTTP Request Latency (p95)",
-        "type": "graph",
-        "gridPos": {"x": 12, "y": 24, "w": 12, "h": 8},
-        "targets": [
-          {"expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, endpoint))", "legendFormat": "{{endpoint}} p95"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "s"
-          }
-        }
-      },
-      {
-        "title": "PostgreSQL - Connections",
-        "type": "graph",
-        "gridPos": {"x": 0, "y": 32, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "pg_stat_activity_count{state=\"active\"}", "legendFormat": "Active"},
-          {"expr": "pg_stat_activity_count{state=\"idle\"}", "legendFormat": "Idle"},
-          {"expr": "pg_stat_activity_count{state=\"idle in transaction\"}", "legendFormat": "Idle in Transaction"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short"
-          }
-        }
-      },
-      {
-        "title": "PostgreSQL - Database Size",
-        "type": "graph",
-        "gridPos": {"x": 8, "y": 32, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "pg_database_size_bytes", "legendFormat": "{{datname}}"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "bytes"
-          }
-        }
-      },
-      {
-        "title": "PostgreSQL - Transactions (commits/rollbacks)",
-        "type": "graph",
-        "gridPos": {"x": 16, "y": 32, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "rate(pg_database_xact_commit[5m])", "legendFormat": "Commits"},
-          {"expr": "rate(pg_database_xact_rollback[5m])", "legendFormat": "Rollbacks"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "ops"
-          }
-        }
-      },
-      {
-        "title": "Redis - Memory Usage",
-        "type": "graph",
-        "gridPos": {"x": 0, "y": 40, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "redis_memory_used_bytes", "legendFormat": "Used"},
-          {"expr": "redis_memory_max_bytes", "legendFormat": "Max"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "bytes"
-          }
-        }
-      },
-      {
-        "title": "Redis - Connected Clients",
-        "type": "graph",
-        "gridPos": {"x": 8, "y": 40, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "redis_connected_clients", "legendFormat": "Clients"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "short"
-          }
-        }
-      },
-      {
-        "title": "Redis - Commands Rate",
-        "type": "graph",
-        "gridPos": {"x": 16, "y": 40, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "rate(redis_commands_total[5m])", "legendFormat": "{{command}}"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "ops"
-          }
-        }
-      },
-      {
-        "title": "Node Exporter - CPU Usage",
-        "type": "graph",
-        "gridPos": {"x": 0, "y": 48, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)", "legendFormat": "{{instance}}"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "percent",
-            "min": 0,
-            "max": 100
-          }
-        }
-      },
-      {
-        "title": "Node Exporter - Memory Usage",
-        "type": "graph",
-        "gridPos": {"x": 8, "y": 48, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100", "legendFormat": "Usage %"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "percent",
-            "min": 0,
-            "max": 100
-          }
-        }
-      },
-      {
-        "title": "Node Exporter - Disk Usage",
-        "type": "graph",
-        "gridPos": {"x": 16, "y": 48, "w": 8, "h": 8},
-        "targets": [
-          {"expr": "(1 - (node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})) * 100", "legendFormat": "Root %"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "percent",
-            "min": 0,
-            "max": 100
-          }
-        }
-      },
-      {
-        "title": "Container CPU Usage",
-        "type": "graph",
-        "gridPos": {"x": 0, "y": 56, "w": 12, "h": 8},
-        "targets": [
-          {"expr": "sum(rate(container_cpu_usage_seconds_total[5m])) by (name)", "legendFormat": "{{name}}"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "percent"
-          }
-        }
-      },
-      {
-        "title": "Container Memory Usage",
-        "type": "graph",
-        "gridPos": {"x": 12, "y": 56, "w": 12, "h": 8},
-        "targets": [
-          {"expr": "container_memory_usage_bytes / 1024 / 1024", "legendFormat": "{{name}}"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "mebibytes"
-          }
-        }
-      },
-      {
-        "title": "Blackbox - HTTP Endpoint Health",
-        "type": "stat",
-        "gridPos": {"x": 0, "y": 64, "w": 6, "h": 4},
-        "targets": [
-          {"expr": "probe_success", "legendFormat": "{{instance}}"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "mappings": [
-              {"type": "value", "options": {"0": {"color": "red", "text": "DOWN"}, "1": {"color": "green", "text": "UP"}}}
-            ],
-            "thresholds": {
-              "mode": "absolute",
-              "steps": [
-                {"color": "red", "value": null},
-                {"color": "green", "value": 1}
-              ]
-            }
-          }
-        }
-      },
-      {
-        "title": "Blackbox - HTTP Response Time",
-        "type": "graph",
-        "gridPos": {"x": 6, "y": 64, "w": 18, "h": 8},
-        "targets": [
-          {"expr": "probe_http_duration_seconds", "legendFormat": "{{instance}}"}
-        ],
-        "fieldConfig": {
-          "defaults": {
-            "unit": "s"
-          }
-        }
       }
     ]
   }

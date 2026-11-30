@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -19,6 +20,17 @@ from social_publisher import (
 from public_catalog import sync_public_catalog
 
 router = APIRouter(prefix="/v1/social", tags=["social"])
+BRAZIL_TIMEZONE = ZoneInfo("America/Sao_Paulo")
+
+
+def _local_day_start_utc_naive(now_utc: datetime) -> datetime:
+    local_midnight = now_utc.astimezone(BRAZIL_TIMEZONE).replace(
+        hour=0,
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
+    return local_midnight.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def _get_db_session():
@@ -102,7 +114,7 @@ async def ai_status():
 
 @router.post("/automation/run")
 async def run_automation(
-    auto_reply_bluesky: bool = True,
+    auto_reply_bluesky: bool = False,
     publish_catalog_offer: bool = True,
     db=Depends(_get_db_session),
 ):
@@ -180,15 +192,21 @@ async def get_social_dashboard_summary(db=Depends(_get_db_session)):
     """Unified summary for /dashboard-agents: today's intents/replies, profitability, schedule, channels, and publication links."""
     from main import AGENT_SETTINGS, Conversation, LinkClick, Offer, PaymentHistory, scheduler
 
-    now = datetime.utcnow()
-    today_start = datetime(now.year, now.month, now.day)
+    now_utc = datetime.now(timezone.utc)
+    now_utc_naive = now_utc.replace(tzinfo=None)
+    today_start = _local_day_start_utc_naive(now_utc)
+    last_7_days_start = now_utc_naive - timedelta(days=7)
 
-    intents_today = db.query(Conversation).filter(Conversation.created_at >= today_start).count()
+    intent_records = db.query(Conversation).filter(Conversation.recommendation_status.isnot(None))
+    intents_today = intent_records.filter(Conversation.created_at >= today_start).count()
+    intents_last_7_days = intent_records.filter(
+        Conversation.created_at >= last_7_days_start
+    ).count()
     replies_today = db.query(Conversation).filter(
         Conversation.created_at >= today_start,
         Conversation.responded.is_(True),
     ).count()
-    total_intents = db.query(Conversation).count()
+    total_intents = intent_records.count()
     total_published = db.query(Conversation).filter(Conversation.responded.is_(True)).count()
     pending_recs = db.query(Conversation).filter(Conversation.recommendation_status == "pending").count()
 
@@ -210,6 +228,7 @@ async def get_social_dashboard_summary(db=Depends(_get_db_session)):
 
     recent_convos = (
         db.query(Conversation)
+        .filter(Conversation.recommendation_status.in_(("pending", "published", "archived")))
         .order_by(Conversation.created_at.desc())
         .limit(20)
         .all()
@@ -238,6 +257,7 @@ async def get_social_dashboard_summary(db=Depends(_get_db_session)):
     ollama = await get_ollama_status()
 
     return {
+        "timestamp": now_utc.isoformat(),
         "today": {
             "intents": intents_today,
             "replies": replies_today,
@@ -248,6 +268,7 @@ async def get_social_dashboard_summary(db=Depends(_get_db_session)):
             "published": total_published,
             "pending": pending_recs,
             "clicks": total_clicks,
+            "intents_last_7_days": intents_last_7_days,
             "catalog_count": catalog_count,
         },
         "profitability": {
